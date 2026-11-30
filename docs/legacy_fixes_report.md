@@ -3682,3 +3682,164 @@ a rebuild from the exchanges file. `test_default_seed.py`: sugar beet DE 2.1 -> 
 legacy plantings warn.
 
 Regression: wheat_IT, rice_IN and apple_FR unchanged (sourced seed defaults or own plantings).
+
+## 65. Soil N mineralisation Mh of SALCA-NO3 in the nitrogen balance (decision L80, 2026-11-30)
+
+The nitrogen balance of L77 (section 62) gave zero leaching for 428 of the 1475 default datasets (29 %): it had no soil
+mineralisation. L80 adds the term Mh of SALCA-NO3 and removes the crop residue N. SQCB stays the written nitrate
+(D-C); the regression snapshots are unchanged.
+
+### Method
+
+    Mh_yr           = 120 x corr_clay_humus x corr_dens x corr_LU x f_climate        [kg N/(ha yr)]
+    balance         = mineral N + available organic N + N_som + irrigation water N + Mh_yr x t
+                      - N uptake - NH3-N - NOx-N - direct N2O-N                        [kg N per crop cycle]
+    corr_clay_humus = 1 + (humus - 2) x (0.04 - 0.001 x (clay - 15)) - 0.01 x (clay - 15), humus <= 15, clay <= 50
+    corr_dens       = bulk density [kg/m3] / 1350;  corr_LU = 1
+    f_climate       = min(1, max(0.5, (120 - 6.02 x (10.16 - T)) / 120)),  6.02 = (120 - 91.7) / 4.7
+
+| Parameter | Value | Source |
+|---|---|---|
+| Valley mineralisation | 120 kg N/(ha yr) | Richner et al. (2014) Table 3, p. 11; Annex 1 section 3.3.1, p. A11 (144 reduced to 120) |
+| Mountain mineralisation | 91.7 kg N/(ha yr) | Annex 1 p. A11 and Table 14, p. A12 (Table 3 rounds to 92) |
+| Valley mean annual temperature | 10.16 degC | Fig. 5, p. A14, mean of the 12 monthly valley values read from the vector coordinates of the PDF figure |
+| Valley - mountain temperature | 4.7 degC | Annex 1 section 4, p. A14 (valley - hill 0.8) |
+| Clay/humus correction | 2 %, 15 %, 0.04, 0.001, 0.01, caps 15 % and 50 % | Agroscope SALCA v1.0.1, SALCAnitrate_field.py lines 648-651 |
+| Reference bulk density | 1350 kg/m3 | SALCAnitrate_field.py line 659 |
+| Humus per organic carbon | 1.72 | COMIFER (2013) p. 33 |
+| Floor of f_climate | 0.5 | FC (no document) |
+
+Checks against the sources:
+
+- Fig. 5 (vector coordinates, axis 0 to 20 degC): valley 1.3, 2.7, 6.7, 9.2, 14.3, 17.0, 19.5, 19.5, 14.7, 10.3, 5.0,
+  1.9 degC, mean 10.16; hill 9.35; mountain 5.45; valley - 4.7 = 5.46. The brief used 10.1; FC chose 10.16.
+- Table 3 (p. 11) prints the annual sums 120, 110, 92; its monthly integers add to 121, 114 and 92 (hill March 3 and
+  April 8 against 2.5 and 6.7 in Table 14). Table 14 (p. A12) decimals add to 120.1, 110.0 and 91.6; the code CSVs
+  Mineralisation1-3.csv to 120.0, 110.0 and 91.67. The printed 120 is the base of Mh (FC; both tables signed in
+  `salca2014_mineralisation_monthly.csv`).
+- COMIFER (2013) Table 5, p. 39: Mr of incorporated cereal straw -20 kg N/ha (balance opened at the end of winter),
+  -10 (opened in April): the net effect of the residues is already in the soil mineralisation.
+
+Aggregation (`scripts/build_salca_mh.py`, `data/salca_mh_soil_climate.csv`, 2652 rows, coverage >= 0.999): per HWSD
+v2.0 soil unit of layer D1 humus = ORG_CARBON x 1.72, clay, corr_clay_humus and corr_dens (BULK g/cm3 x 1000; every unit
+with clay and organic carbon has a bulk density); mapping unit = SHARE-weighted mean; SPAM cell = mean of the HWSD cells
+with data; T per SPAM cell = 2 x 2 mean of the TerraClimate cells; Mh_yr per SPAM cell, then the mean over the SPAM 2020
+physical area of the crop in the country (mean of the cell products). The humus column is the mean before the cap at
+15 % (FI up to 24 %).
+
+Residue N: Table 3 is a net field mineralisation (Annex 1 ch. 3: N uptake - N fertiliser + (Nmin autumn - Nmin spring)
+on fertilised fields whose residues are returned), so the residue N incorporated every year is already inside the 120 kg
+N/ha; adding the gross residue N (IPCC F_CR) would count it twice at steady state. The residue N stays in the direct N2O
+(L64). N_som (net SOC loss) stays in the balance.
+
+### Inputs of Mh over the 1475 default datasets
+
+| variable | min | 5 % | 25 % | median | 75 % | 95 % | max |
+|---|---|---|---|---|---|---|---|
+| humus % | 0.86 | 1.98 | 2.57 | 3.21 | 5.28 | 8.23 | 23.94 |
+| clay % | 11.8 | 16.2 | 21.4 | 24.1 | 27.2 | 33.0 | 41.2 |
+| corr_clay_humus | 0.762 | 0.839 | 0.902 | 0.943 | 0.990 | 1.127 | 1.427 |
+| corr_dens | 0.638 | 0.851 | 0.959 | 1.011 | 1.048 | 1.090 | 1.152 |
+| mean annual temperature degC | 2.53 | 7.56 | 11.79 | 17.74 | 23.07 | 26.79 | 28.32 |
+| f_climate | 0.617 | 0.843 | 0.995 | 1.000 | 1.000 | 1.000 | 1.000 |
+| Mh_yr kg N/(ha yr) | 73.0 | 92.7 | 105.5 | 113.2 | 117.0 | 121.9 | 140.9 |
+
+f_climate < 1 for 794 datasets (54 %), but most at 0.99x (a few cold cells in the crop area); f_climate < 0.95 for 176
+datasets: CA 33, UA 32, PL 31, RU 31, FI 22, US 14, CN 13. Countries with a median f below 0.99 or a minimum below 0.95:
+
+| country | datasets | with f < 1 | median T degC | median f | min f |
+|---|---|---|---|---|---|
+| CA | 33 | 33 | 6.82 | 0.832 | 0.617 |
+| CH | 30 | 30 | 9.90 | 0.984 | 0.974 |
+| CN | 57 | 44 | 15.43 | 0.980 | 0.765 |
+| DE | 25 | 25 | 9.55 | 0.965 | 0.956 |
+| FI | 22 | 22 | 4.93 | 0.737 | 0.700 |
+| PL | 31 | 31 | 8.83 | 0.933 | 0.926 |
+| RU | 34 | 32 | 8.04 | 0.868 | 0.670 |
+| UA | 34 | 34 | 9.05 | 0.938 | 0.892 |
+| US | 52 | 43 | 14.57 | 0.984 | 0.731 |
+
+corr_clay_humus > 1.4 (warning): 10 datasets, all FI (organic soils; humus capped at 15 % in the formula):
+
+| crop | country | humus % | clay % | corr_clay_humus | Mh_yr |
+|---|---|---|---|---|---|
+| wheat | FI | 23.94 | 13.2 | 1.427 | 84.7 |
+| rapeseed | FI | 19.86 | 12.7 | 1.422 | 93.3 |
+| apple, blueberry, pear, raspberry, strawberry_fresh, strawberry_processing | FI | 23.47 | 13.5 | 1.416 | 84.8 |
+| oat | FI | 20.03 | 13.2 | 1.409 | 92.5 |
+| linseed | FI | 21.49 | 13.4 | 1.407 | 89.7 |
+
+### Regression cases
+
+| | Mh_yr | t | Mh x t | balance kg N | coefficient | balance NO3 | L77 balance NO3 | SQCB NO3 |
+|---|---|---|---|---|---|---|---|---|
+| wheat_IT | 118.02 | 0.7917 | 93.43 | 87.69 | 0.5238 | 203.3 | 134.8 | 130.0 |
+| apple_FR | 121.43 | 1 | 121.43 | 165.99 | 0.7356 | 540.5 | 145.1 | 174.9 |
+| rice_IN | 111.78 | | | flooded: SQCB only | | | | 161.8 |
+
+wheat_IT: 150 + 31.5 + 93.4325 - 154.8083 - 29.1858 - 2.0308 - 1.2140 = 87.6935 (L77: 58.1194 with the residue N
+63.8584). apple_FR: 80 + 9.55 + 121.43 - 36.1 - 6.4991 - 1.3757 - 1.0177 = 165.9875 (no residue N). Tests with the fixed
+inputs of the brief (Da 1300, f 1): wheat_IT Mh_yr 103.99, x 0.792 = 82.36, balance 76.62, 177.7 kg NO3/ha; apple_FR
+111.74, balance 156.30, 509.0 kg NO3/ha. apple_FR is accepted as a written limit (FC): the cause is the orchard N uptake
+of 36 kg N/ha and the missing sward term, not Mh. Open point: perennial crop N uptake.
+
+### Default datasets (`scripts/compare_nitrate_methods.py`)
+
+| | L77 | L80 |
+|---|---|---|
+| zero balance nitrate | 428 (29 %) | 59 (4 %; 57 negative balance, 2 without drainage-season rain) |
+| balance NO3 / SQCB NO3, median (quartiles) | 0.21 (0-0.57) | 1.05 (0.51-1.69), range 0-3.82 |
+| median kg NO3/ha, balance against SQCB | 53 against 218 | 282.9 against 218.5 |
+
+Split by the temperature factor:
+
+| group | datasets | ratio median (quartiles) | zero balance nitrate | median balance / SQCB kg NO3/ha |
+|---|---|---|---|---|
+| f_climate = 1 | 681 | 1.34 (0.71-1.93) | 14 (2 %) | 306.2 / 208.7 |
+| f_climate < 1 | 794 | 0.84 (0.42-1.46) | 45 (6 %) | 253.7 / 229.8 |
+| f_climate >= 0.95 | 1299 | 1.17 (0.63-1.77) | 45 (3 %) | 303.7 / 216.6 |
+| f_climate < 0.95 | 176 | 0.41 (0.23-0.65) | 14 (8 %) | 119.4 / 236.1 |
+
+Zero balance nitrate by cause: N inputs below the N uptake 42 (median balance -93.3 kg N), N inputs above the uptake but
+negative after the gaseous losses 15, drainage-season rain 0: 2. By crop: sugar beet 9 of 23, tomato fresh and processing
+8 of 38 each, bell pepper and chilli 6 of 36 each, cotton 4 of 23, coconut 3 of 16. Highest ratios: cassava GH 3.82,
+sweet corn CI 3.67, mandarin MX 3.63, sweet corn PE 3.59, orange MX 3.44, pear MX 3.43, sweet corn CN 3.43, orange CI 3.40,
+lemon and lime CN 3.36.
+
+The 20 largest absolute differences (balance - SQCB, kg NO3/ha and crop cycle):
+
+| crop | country | SQCB NO3 | balance NO3 | difference | balance kg N | rain mm | coefficient |
+|---|---|---|---|---|---|---|---|
+| potato | CR | 2732.8 | 413.3 | -2319.5 | 129.1 | 2674 | 0.723 |
+| strawberry_fresh | FI | 1675.5 | 284.0 | -1391.5 | 113.6 | 336 | 0.565 |
+| strawberry_processing | FI | 1675.5 | 284.0 | -1391.5 | 113.6 | 336 | 0.565 |
+| blueberry | FI | 1679.7 | 305.7 | -1374.0 | 122.3 | 336 | 0.565 |
+| cabbage_red | CR | 1940.8 | 596.5 | -1344.3 | 163.5 | 2769 | 0.824 |
+| cabbage_white | CR | 1940.8 | 596.5 | -1344.3 | 163.5 | 2769 | 0.824 |
+| potato | FI | 1449.6 | 114.2 | -1335.3 | 49.7 | 333 | 0.519 |
+| potato | ID | 1507.4 | 302.6 | -1204.9 | 98.4 | 2467 | 0.694 |
+| cabbage_red | ID | 1607.2 | 476.9 | -1130.3 | 153.9 | 2430 | 0.700 |
+| cabbage_white | ID | 1607.2 | 476.9 | -1130.3 | 153.9 | 2430 | 0.700 |
+| cabbage_red | FI | 1153.4 | 56.4 | -1097.1 | 24.3 | 351 | 0.525 |
+| cabbage_white | FI | 1153.4 | 56.4 | -1097.1 | 24.3 | 351 | 0.525 |
+| potato | CA | 1413.9 | 332.3 | -1081.5 | 111.2 | 583 | 0.675 |
+| potato | CL | 1404.6 | 358.7 | -1045.9 | 124.9 | 1076 | 0.649 |
+| ginger | ID | 1141.6 | 132.7 | -1008.9 | 43.0 | 2148 | 0.697 |
+| wheat | FI | 1167.0 | 198.5 | -968.5 | 79.1 | 336 | 0.567 |
+| potato | NL | 1249.9 | 336.1 | -913.7 | 96.6 | 492 | 0.786 |
+| bellpepper | FI | 901.3 | 0.0 | -901.3 | -93.7 | 351 | 0.525 |
+| onion | CR | 1571.7 | 675.2 | -896.6 | 199.8 | 2373 | 0.764 |
+| sugarcane | CN | 384.8 | 1254.5 | +869.7 | 380.7 | 1113 | 0.744 |
+
+### Files
+
+- `data/salca2014_mineralisation_monthly.csv` (new, signed by FC), `data/salca_mh_parameters.csv` (new),
+  `data/salca_mh_soil_climate.csv` (new, built by `scripts/build_salca_mh.py` with `.venv-gis`).
+- `src/legacy_model/models/soilmineralisation.py` (new), `models/nmodel.py` (input `soil_mineralisation_n`, term
+  `soil_mineralisation_n`, `crop_residue_n` removed from the balance and from its dict), `defaultGeneration.py` and
+  `defaultTables.py` (default per crop and country, row all_crops as fallback).
+- `scripts/compare_nitrate_methods.py`: Mh in the terms and in the zero causes, distributions of the inputs of Mh, split
+  by f_climate, datasets with corr_clay_humus > 1.4. `scripts/build_hwsd_soil.py`: `spam_cell_means` for any number of
+  variables (output unchanged).
+- Tests: `tests/legacy_model/test_soil_mineralisation.py`; the balance terms of `test_nitrate_balance.py` updated.
+- TerraClimate tmax and tmin are now read by a build script (`data/external_data/README.md`).

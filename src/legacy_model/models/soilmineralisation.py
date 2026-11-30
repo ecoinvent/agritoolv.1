@@ -14,15 +14,22 @@ SALCAnitrate/SALCAnitrate_field.py lines 648-651 and 659; Nemecek et al. 2024, I
     corr_dens       = bulk density [kg/m3] / 1350
     corr_LU         = 1 (reference 1 LU/ha)
     f_climate       = min(1, max(0.5, (Mh_valley - slope x (T_valley - T)) / Mh_valley)),
-                      slope = (Mh_valley - Mh_mountain) / 4.7 = 6.02 kg N per degC, T_valley = 10.1 degC,
-                      T = mean annual air temperature
+                      slope = (Mh_valley - Mh_mountain) / 4.7 = 6.02 kg N per degC, T_valley = 10.16 degC
+                      (mean of the 12 monthly valley temperatures of Fig. 5, read from the vector coordinates of the
+                      PDF figure), T = mean annual air temperature
 
 humus = organic carbon x 1.72 (COMIFER 2013 p. 33). All values in data/salca_mh_parameters.csv. The functions accept
 numbers and numpy arrays (scripts/build_salca_mh.py).
 
-Limits: no tillage, meadow, catch crop, grassland, fertiliser-month or winter-rain term of SALCA-NO3; the whole annual
-mineralisation counts (no monthly split), times the occupation period of the crop cycle; f_climate is capped at 1
-above 10.1 degC (no extrapolation to warmer climates) and floored at 0.5.
+Mh is a net field mineralisation: Annex 1 ch. 3 derives it as N uptake - N fertiliser + (Nmin autumn - Nmin spring)
+on fertilised fields whose residues are returned, so the N of the residues incorporated every year is already inside
+the 120 kg N/ha of the reference soil; the nitrogen balance therefore has no crop residue term (decision L80).
+
+Limits (decision L80): calibration on Swiss arable soils; no tillage, meadow, catch crop, grassland, fertiliser-month,
+winter-rain or sward term of SALCA-NO3; corr_LU = 1; humus = OC x 1.72 assumed; the whole annual mineralisation
+counts (no monthly split), times the occupation period of the crop cycle; f_climate is capped at 1 above 10.16 degC
+(no extrapolation of the slope to warmer climates) and floored at 0.5. Perennial crops: with a low N uptake (apple_FR
+36 kg N/ha) and no sward term the balance nitrate is high (open point "perennial crop N uptake").
 """
 import dataloader
 

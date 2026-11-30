@@ -37,8 +37,9 @@ def test_temperature_slope_is_derived():
     assert sm.temperature_slope() == pytest.approx(6.02, rel=REL)
 
 
+# T_valley = 10.16 degC (FC 2026-11-30; the brief computed these values with 10.1: 9.3 -> 0.9599, 5.4 -> 0.7642)
 @pytest.mark.parametrize("temperature, expected", [
-    (12.0, 1.0), (10.1, 1.0), (9.3, 0.9599), (5.4, 0.7642), (0.1, 0.5), (-2.0, 0.5),
+    (12.0, 1.0), (10.16, 1.0), (10.1, 0.99699), (9.3, 0.95685), (5.4, 0.76116), (0.1, 0.5), (-2.0, 0.5),
 ])
 def test_f_climate(temperature, expected):
     assert sm.f_climate(temperature) == pytest.approx(expected, rel=REL)
@@ -50,7 +51,7 @@ def test_humus_from_organic_carbon():
 
 def test_functions_accept_arrays():
     np = pytest.importorskip("numpy")
-    assert list(sm.f_climate(np.array([12.0, 5.4, -2.0]))) == pytest.approx([1.0, 0.7642, 0.5], rel=REL)
+    assert list(sm.f_climate(np.array([12.0, 5.4, -2.0]))) == pytest.approx([1.0, 0.76116, 0.5], rel=REL)
     assert list(sm.corr_clay_humus(np.array([2.0, 20.0]), np.array([15.0, 60.0]))) == pytest.approx([1.0, 0.715])
 
 

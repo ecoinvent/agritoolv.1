@@ -7,7 +7,7 @@ Sections of the report (Markdown on stdout):
 2. Regression cases: SQCB NO3 (ground + surface water) against the balance NO3, with the balance terms.
 3. Default datasets (crop x country of data/default_yield.csv, without GLO and the flooded crops, open ground, all
    other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences,
-   the same split by temperature factor f_climate = 1 and < 1; distributions of the inputs of Mh
+   the same split by temperature factor f_climate = 1 and < 1 and at 0.95; distributions of the inputs of Mh
    (data/salca_mh_soil_climate.csv), countries with f_climate < 1 and datasets with corr_clay_humus > 1.4.
 4. Moisture check of the N contents of the default N uptake (L28, L41) against the dry mass of the Master Data product
    of the yield (T24, L74): report only.
@@ -52,6 +52,7 @@ MH_TABLE = "salca_mh_soil_climate.csv"
 MH_COLUMNS = ("humus_pct", "clay_pct", "corr_clay_humus", "corr_dens", "mean_annual_temperature_c", "f_climate",
               "mh_kg_n_ha_yr")
 CORR_WARNING = 1.4  # corr_clay_humus above this value is listed (brief of FC 2026-11-30)
+F_MATERIAL = 0.95  # split of the report: most datasets with f_climate < 1 are at 0.99x (a few cold cells in the area)
 MOISTURE_TOLERANCE = 0.02  # kg dry mass per kg: difference reported as "differs"
 
 
@@ -251,6 +252,8 @@ def section_defaults(rows, top):
     print("\nSplit by the temperature factor of Mh:\n")
     summary([r for r in ok if r["f_climate"] >= 1.0], "f_climate = 1")
     summary([r for r in ok if r["f_climate"] < 1.0], "f_climate < 1")
+    summary([r for r in ok if r["f_climate"] >= F_MATERIAL], "f_climate >= %.2f" % F_MATERIAL)
+    summary([r for r in ok if r["f_climate"] < F_MATERIAL], "f_climate < %.2f" % F_MATERIAL)
     section_mh(ok)
     section_zero(ok)
     if errors:

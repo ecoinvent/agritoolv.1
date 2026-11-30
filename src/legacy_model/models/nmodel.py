@@ -221,11 +221,17 @@ class NModel(object):
                   - N uptake - NH3-N - NOx-N - direct N2O-N (the losses of the N supply of SQCB, Fix F3)
         Mh = soil_mineralisation_n, the annual soil N mineralisation of SALCA-NO3 (Richner et al. 2014 Table 3 and
         Annex 1, correction factors of the Agroscope SALCA code v1.0.1; decision L80, models/soilmineralisation.py),
-        times the occupation period t = 1 / crop_cycle_per_year. The crop residue N is removed from the balance by
-        decision L80 (FC, 2026-11-30): SALCA-NO3 has no residue term; it stays in the direct N2O and is not in the
-        returned dict (NModel.nitrogen_from_crop_residues). Limits of Mh:
-        no tillage, meadow, catch crop, grassland, fertiliser-month or winter-rain term of SALCA-NO3; temperature
-        factor capped at 1 above 10.1 degC.
+        times the occupation period t = 1 / crop_cycle_per_year.
+        Crop residue N not in the balance (decision L80): Table 3 of Richner et al. (2014) is a net field
+        mineralisation (Annex 1 ch. 3: N uptake - N fertiliser + (Nmin autumn - Nmin spring) on fertilised fields
+        whose residues are returned), so the N of the residues incorporated every year is already inside Mh; adding
+        the gross residue N (IPCC F_CR) on top would count it twice at steady state (COMIFER 2013 Table 5, p. 39:
+        net term Mr of incorporated cereal straw -20 kg N/ha). The residue N stays in the direct N2O (L64) and is not
+        in the returned dict (NModel.nitrogen_from_crop_residues). N_som (net SOC loss, L64) stays: it is a flow
+        outside the steady state.
+        Limits of Mh: Swiss calibration; no tillage, meadow, catch crop, grassland, fertiliser-month, winter-rain or
+        sward term; corr_LU = 1; humus = OC x 1.72; temperature factor capped at 1 above 10.16 degC. Perennial crops
+        with a low N uptake give a high balance nitrate (apple_FR; open point "perennial crop N uptake").
         NO3-N   = max(balance, 0) x coefficient (nitratebalance.weighted_leached_fraction) at the drainage-season
                   rain of the crop cycle, drainage_season_precipitation x t (t = 1 / crop_cycle_per_year; the
                   irrigation water is not counted); split between ground and surface water with drained_part.

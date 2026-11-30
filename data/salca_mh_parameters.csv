@@ -1,7 +1,7 @@
 parameter,value,unit,source,page,note
 mh_reference_valley,120,kg N/(ha yr),"Richner et al. (2014) SALCA-NO3, Table 3 and Annex 1 section 3.3.1",11; A11,"Annual mineralisation of the valley region (Tal) for a soil with 2 % humus and 15 % clay (0-20 cm), 1 LU/ha, no intensive tillage"
 mh_reference_mountain,91.7,kg N/(ha yr),"Richner et al. (2014) SALCA-NO3, Annex 1 section 3.3.1 and Table 14",A11; A12,"Annual mineralisation of the mountain region (Berg); Table 3 rounds it to 92"
-valley_mean_annual_temperature,10.1,degC,"Richner et al. (2014) SALCA-NO3, Annex 1 Fig. 5",A14,"Mean of the 12 monthly mean temperatures of the valley region read from the figure (vector coordinates of the PDF give 10.16; hill 9.35, mountain 5.45)"
+valley_mean_annual_temperature,10.16,degC,"Richner et al. (2014) SALCA-NO3, Annex 1 Fig. 5",A14,"Mean of the 12 monthly valley temperatures of Richner et al. (2014) Fig. 5 (p. A14), read from the vector coordinates of the PDF figure; hill 9.35 and mountain 5.45 degC consistent with the shifts -0.8 and -4.7 of p. A14"
 valley_mountain_temperature_difference,4.7,degC,"Richner et al. (2014) SALCA-NO3, Annex 1 section 4",A14,"Difference of the mean temperature valley - mountain used to simulate the mountain region (valley - hill: 0.8)"
 humus_per_organic_carbon,1.72,kg OM/kg C,"COMIFER (2013) Calcul de la fertilisation azotee, section on soil N",33,"Conversion factor of carbon to organic matter (1.72 or 2 depending on the laboratory)"
 reference_bulk_density,1350,kg/m3,"Agroscope SALCA v1.0.1 (commit 2cf3c75), SALCAnitrate/SALCAnitrate_field.py",line 659,"corr_dens = bulk density / 1350 (standard bulk density of the model)"
@@ -12,4 +12,4 @@ humus_clay_coefficient,0.001,1/%2,"Agroscope SALCA v1.0.1, SALCAnitrate_field.py
 clay_coefficient,0.01,1/%,"Agroscope SALCA v1.0.1, SALCAnitrate_field.py",line 651,"See humus_coefficient"
 humus_cap,15,%,"Agroscope SALCA v1.0.1, SALCAnitrate_field.py",line 648,"Humus above 15 % set to 15 % (the model is not valid for soils above 15 % humus)"
 clay_cap,50,%,"Agroscope SALCA v1.0.1, SALCAnitrate_field.py",line 649,"Clay above 50 % set to 50 %"
-f_climate_min,0.5,-,"Decision L80 (FC, 2026-11-30)",,"Floor of the linear temperature extrapolation below the mountain region (f = 0.5 at a mean annual temperature of about 0.1 degC, 5.3 degC below the mountain region); not from a document"
+f_climate_min,0.5,-,"Decision L80 (FC, 2026-11-30)",,"Floor of the linear temperature extrapolation below the mountain region (f = 0.5 at a mean annual temperature of about 0.2 degC, 5.3 degC below the mountain region); not from a document"

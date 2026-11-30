@@ -156,15 +156,15 @@ def _sequence(name, **overrides):
 # Terms of the regression cases (FC 2026-11-26). The gaseous losses are those of the N supply S of SQCB (Fix F3), with
 # the atomic masses of the tool (decision of FC 2026-11-26; the first brief split them with 14/17 for NH3, same sum).
 # Decision L80: crop residue N removed (wheat_IT 63.8584, apple_FR 0); soil mineralisation Mh = Mh_yr of
-# salca_mh_soil_climate.csv x t: wheat_IT 118.02 x 0.791667 = 93.4325, apple_FR 121.44 x 1. Balance L77 without the
-# residues + Mh: wheat_IT 58.1194 - 63.8584 + 93.4325 = 87.6935, apple_FR 44.5575 + 121.44 = 165.9975.
+# salca_mh_soil_climate.csv x t: wheat_IT 118.02 x 0.791667 = 93.4325, apple_FR 121.43 x 1. Balance L77 without the
+# residues + Mh: wheat_IT 58.1194 - 63.8584 + 93.4325 = 87.6935, apple_FR 44.5575 + 121.43 = 165.9875.
 BALANCE_TERMS = {
     "wheat_IT": {"mineral_n": 150.0, "available_organic_n": 31.5, "n_som": 0.0, "irrigation_water_n": 0.0,
                  "soil_mineralisation_n": 93.4325, "n_uptake": -154.8083, "nh3_n": -29.1858, "nox_n": -2.0308,
                  "direct_n2o_n": -1.2140, "balance": 87.6935},
     "apple_FR": {"mineral_n": 80.0, "available_organic_n": 9.55, "n_som": 0.0, "irrigation_water_n": 0.0,
-                 "soil_mineralisation_n": 121.44, "n_uptake": -36.1, "nh3_n": -6.4991, "nox_n": -1.3757,
-                 "direct_n2o_n": -1.0177, "balance": 165.9975},
+                 "soil_mineralisation_n": 121.43, "n_uptake": -36.1, "nh3_n": -6.4991, "nox_n": -1.3757,
+                 "direct_n2o_n": -1.0177, "balance": 165.9875},
 }
 
 
