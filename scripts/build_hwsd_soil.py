@@ -110,15 +110,17 @@ def mapping_unit_table(mdb_path):
 
 
 def spam_cell_means(table):
-    """[variable] arrays on the SPAM grid: mean of the HWSD cells with data in each SPAM cell."""
-    out = np.full((len(VARIABLES), spam_grid.ROWS, spam_grid.COLS), np.nan)
+    """[variable] arrays on the SPAM grid: mean of the HWSD cells with data in each SPAM cell (table: [mapping unit
+    id, variable], NaN for units without data; also used by build_salca_mh.py)."""
+    n = table.shape[1]
+    out = np.full((n, spam_grid.ROWS, spam_grid.COLS), np.nan)
     row_bytes = HWSD_COLS * 2
     with zipfile.ZipFile(RASTER_ZIP) as zf, zf.open("HWSD2.bil") as raster:
         for r in range(spam_grid.ROWS):
             ids = np.frombuffer(raster.read(BLOCK * row_bytes), dtype="<u2").reshape(BLOCK, HWSD_COLS)
             values = table[ids]  # BLOCK x HWSD_COLS x variables
             valid = np.isfinite(values[..., 0])
-            blocks = np.where(valid[..., None], values, 0.0).reshape(BLOCK, spam_grid.COLS, BLOCK, len(VARIABLES))
+            blocks = np.where(valid[..., None], values, 0.0).reshape(BLOCK, spam_grid.COLS, BLOCK, n)
             total = blocks.sum(axis=(0, 2))
             count = valid.reshape(BLOCK, spam_grid.COLS, BLOCK).sum(axis=(0, 2))
             with np.errstate(invalid="ignore", divide="ignore"):

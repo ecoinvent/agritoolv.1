@@ -18,7 +18,7 @@ BASE_INPUTS = {
     # inputs of the nitrate of the nitrogen balance (decision L77), not used by this test
     "available_nitrogen_from_organic_fert": 0.0, "irrigated": "no", "irrigation_water_nitrate": None,
     "irrigation_water_nitrate_unit": None, "drainage_season_precipitation": 0.0,
-    "leaching_soil_shares": {(90, "loam", "well"): 1.0},
+    "leaching_soil_shares": {(90, "loam", "well"): 1.0}, "soil_mineralisation_n": 0.0,
 }
 
 

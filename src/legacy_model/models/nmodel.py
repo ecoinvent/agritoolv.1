@@ -39,6 +39,8 @@ class NModel(object):
       drainage_season_precipitation: mm/year, precipitation of the months with precipitation above PET
       leaching_soil_shares: {(depth_cm, texture, drainage_group): share} of the soil classes of Taula 6
       (the last six inputs: nitrate of the nitrogen balance, decision L77)
+      soil_mineralisation_n: kg N / (ha*year), annual soil N mineralisation Mh of SALCA-NO3 (decision L80,
+        models/soilmineralisation.py); nitrogen balance only
 
     Outputs:
       m_N_ammonia_total: kg NH3 / (ha*crop cycle)
@@ -79,7 +81,8 @@ class NModel(object):
                         "irrigation_water_nitrate",
                         "irrigation_water_nitrate_unit",
                         "drainage_season_precipitation",
-                        "leaching_soil_shares"
+                        "leaching_soil_shares",
+                        "soil_mineralisation_n"
                        ]
 
     # Direct N2O factor of flooded rice per water regime (IPCC 2019 Table 11.1, footnote 7; decision L66): EF1FR
@@ -214,8 +217,15 @@ class NModel(object):
         """Nitrate of the nitrogen balance x leaching coefficient (decision L77), computed next to SQCB and not written:
         SQCB stays the nitrate of the datasets and of the indirect N2O until FC decides.
 
-        balance = mineral N + available organic N + N_som + crop residue N + irrigation water N
+        balance = mineral N + available organic N + N_som + irrigation water N + Mh x t
                   - N uptake - NH3-N - NOx-N - direct N2O-N (the losses of the N supply of SQCB, Fix F3)
+        Mh = soil_mineralisation_n, the annual soil N mineralisation of SALCA-NO3 (Richner et al. 2014 Table 3 and
+        Annex 1, correction factors of the Agroscope SALCA code v1.0.1; decision L80, models/soilmineralisation.py),
+        times the occupation period t = 1 / crop_cycle_per_year. The crop residue N is removed from the balance by
+        decision L80 (FC, 2026-11-30): SALCA-NO3 has no residue term; it stays in the direct N2O and is not in the
+        returned dict (NModel.nitrogen_from_crop_residues). Limits of Mh:
+        no tillage, meadow, catch crop, grassland, fertiliser-month or winter-rain term of SALCA-NO3; temperature
+        factor capped at 1 above 10.1 degC.
         NO3-N   = max(balance, 0) x coefficient (nitratebalance.weighted_leached_fraction) at the drainage-season
                   rain of the crop cycle, drainage_season_precipitation x t (t = 1 / crop_cycle_per_year; the
                   irrigation water is not counted); split between ground and surface water with drained_part.
@@ -228,10 +238,10 @@ class NModel(object):
             "mineral_n": self.nitrogen_from_mineral_fert,
             "available_organic_n": self.available_nitrogen_from_organic_fert,
             "n_som": self._compute_n_som(),
-            "crop_residue_n": self.nitrogen_from_crop_residues,
             "irrigation_water_n": nitratebalance.irrigation_water_n(
                 self.irrigation_water_nitrate, self.irrigation_water_nitrate_unit, self.water_use_total,
                 self.irrigated),
+            "soil_mineralisation_n": self.soil_mineralisation_n * self._duration_years(),
             "n_uptake": -self.nitrogen_uptake_by_crop,
             "nh3_n": -NH3_TO_N_FACTOR * ammonia_total,
             "nox_n": -NO2_TO_N_FACTOR * nox,
