@@ -382,6 +382,10 @@ ANNUAL_PRECIPITATION_PER_CROP_PER_COUNTRY = dataloader.crop_country_table("terra
 # precipitation (scripts/build_terraclimate_climate.py); rain of the nitrate leaching coefficient of Sio et al. (2008)
 DRAINAGE_SEASON_PRECIPITATION_PER_CROP_PER_COUNTRY = dataloader.crop_country_table(
     "terraclimate1991_2020_climate.csv", "drainage_season_precipitation_mm")
+# Annual soil N mineralisation Mh of SALCA-NO3, kg N/(ha yr), per crop and country, with the row "all_crops" per country
+# (decision L80): 120 x clay/humus and bulk density corrections (HWSD v2.0, layer D1) x temperature factor (TerraClimate
+# 1991-2020) per SPAM cell, mean over the SPAM 2020 V2r2 physical area of the crop (scripts/build_salca_mh.py)
+SOIL_MINERALISATION_PER_CROP_PER_COUNTRY = dataloader.crop_country_table("salca_mh_soil_climate.csv", "mh_kg_n_ha_yr")
 # Support-practice factor P of the EU, per crop and country, with the row "all_crops" per country (decision L62):
 # Panagos et al. (2015b) map (contouring, stone walls, grass margins), mean over the SPAM 2020 V2r2 physical area of the
 # crop (scripts/build_panagos_p_factor.py); EU countries only

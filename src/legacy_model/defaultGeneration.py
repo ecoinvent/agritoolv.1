@@ -18,7 +18,8 @@ from defaultTables import CLAY_CONTENT_PER_CROP_PER_COUNTRY, SOIL_CARBON_CONTENT
     LAND_USE_CATEGORY_PER_CROP, CROP_FACTOR_PER_CROP, SOIL_ERODIBILITY_FACTOR_PER_CROP_PER_COUNTRY, \
     ENERGY_GROSS_CALORIFIC_VALUE_PER_CROP_PARTIAL, \
     SOIL_WITH_PH_UNDER_OR_7_PER_CROP_PER_COUNTRY, CARBON_CONTENT_PER_CROP, IRR_WATERUSE_RATIO_PER_COUNTRY, \
-    ANNUAL_PRECIPITATION_PER_CROP_PER_COUNTRY, DRAINAGE_SEASON_PRECIPITATION_PER_CROP_PER_COUNTRY, EI_IRR_RATIO_TO_RIVER, EI_IRR_RATIO_TO_GROUNDWATER, EI_IRR_RATIO_TO_AIR, \
+    ANNUAL_PRECIPITATION_PER_CROP_PER_COUNTRY, DRAINAGE_SEASON_PRECIPITATION_PER_CROP_PER_COUNTRY, \
+    SOIL_MINERALISATION_PER_CROP_PER_COUNTRY, EI_IRR_RATIO_TO_RIVER, EI_IRR_RATIO_TO_GROUNDWATER, EI_IRR_RATIO_TO_AIR, \
     N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP, N_UPTAKE_OF_TREE_RESIDUES_PER_CROP, LEGUME_CROPS, \
     N_UPTAKE_PER_KG_MAIN_PRODUCT_OTHER_CROPS, PK_PER_KG_MAIN_PRODUCT_PER_CROP, \
     IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY, ORCHARD_LIFETIME_PER_CROP_PER_COUNTRY, \
@@ -177,6 +178,17 @@ class LeachingSoilSharesDefaultGenerator(object):
     data/hwsd2_leaching_soil_shares.csv, decision L77)."""
     def generateDefault(self, field, generators):
         return nitratebalance.soil_shares(generators["crop"], generators["country"])
+
+
+class SoilMineralisationDefaultGenerator(object):
+    """Annual soil N mineralisation Mh of SALCA-NO3 of the crop in the country, kg N/(ha yr)
+    (data/salca_mh_soil_climate.csv, decision L80); the row "all_crops" of the country for a crop outside the table.
+    Read only by the nitrogen balance, for every cultivation type (without drainage-season rain the balance leaches
+    nothing)."""
+    def generateDefault(self, field, generators):
+        table = SOIL_MINERALISATION_PER_CROP_PER_COUNTRY.get(generators["crop"],
+                                                             SOIL_MINERALISATION_PER_CROP_PER_COUNTRY["all_crops"])
+        return table[generators["country"]]
 
 
 class CropCyclePerYearDefaultGenerator(object):
@@ -865,6 +877,7 @@ DEFAULTS_VALUES_GENERATORS = {
     "irrigation_water_nitrate_unit": SimpleValueDefaultGenerator(None),
     "drainage_season_precipitation": DrainageSeasonPrecipitationDefaultGenerator(),
     "leaching_soil_shares": LeachingSoilSharesDefaultGenerator(),
+    "soil_mineralisation_n": SoilMineralisationDefaultGenerator(),
     # P defaults (topsoil P content, enrichment factor and delivery ratio are read by the
     # P model from data/model_parameters.csv since Fix F8)
     "land_use_category": TableLookupDefaultGenerator("crop", LAND_USE_CATEGORY_PER_CROP),
