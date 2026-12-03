@@ -1,5 +1,7 @@
+import warnings
+
 import dataloader
-from models import nitratebalance, ricech4model
+from models import nitratebalance, ricech4model, soilmineralisation
 from models.atomicmass import NH3_TO_N_FACTOR, NO2_TO_N_FACTOR, N_TO_NO3_FACTOR,\
     N_TO_N2O_FACTOR, N_TO_NO2_FACTOR
 
@@ -41,11 +43,15 @@ class NModel(object):
       (the last six inputs: nitrate of the nitrogen balance, decision L77)
       soil_mineralisation_n: kg N / (ha*year), annual soil N mineralisation Mh of SALCA-NO3 (decision L80,
         models/soilmineralisation.py); nitrogen balance only
+      yield_main_product_per_crop_cycle: kg / (ha*crop cycle), for the tree N requirement of the nitrogen balance
+        (decision L81)
 
     Outputs:
       m_N_ammonia_total: kg NH3 / (ha*crop cycle)
       m_N_nitrate_to_groundwater: kg NO3 / (ha*crop cycle)
       m_N_nitrate_to_surfacewater: kg NO3 / (ha*crop cycle)
+        (nitrate of the written method, nitratebalance.written_method: the nitrogen balance for the annual crops
+        that are not flooded and for upland rice, SQCB-NO3 for the perennial crops and flooded rice; decision L81)
       m_N_N2o_air: kg N2O / (ha*crop cycle)
       m_N_Nox_as_n2o_air: kg NOx as N2O / (ha*crop cycle)
     """
@@ -82,7 +88,8 @@ class NModel(object):
                         "irrigation_water_nitrate_unit",
                         "drainage_season_precipitation",
                         "leaching_soil_shares",
-                        "soil_mineralisation_n"
+                        "soil_mineralisation_n",
+                        "yield_main_product_per_crop_cycle"
                        ]
 
     # Direct N2O factor of flooded rice per water regime (IPCC 2019 Table 11.1, footnote 7; decision L66): EF1FR
@@ -104,9 +111,14 @@ class NModel(object):
         for key in NModel._input_variables:
             setattr(self, key, inputs[key])
         self.last_nitrogen_supply = None  # S of the last compute(), for tests and reports
-        self.last_balance_nitrate = None  # nitrate of the nitrogen balance of the last compute() (decision L77)
+        self.last_balance_nitrate = None  # nitrate of the nitrogen balance of the last compute() (decisions L77, L81)
+        self.last_sqcb_nitrate = None  # nitrate of SQCB-NO3 of the last compute() (decision L81)
+        self.last_written_method = None  # "balance" or "sqcb" (nitratebalance.written_method, decision L81)
 
     def compute(self):
+        """Both nitrate methods are computed for every crop; the nitrate of the written method
+        (nitratebalance.written_method, decision L81 DC-1) goes to the outputs and its NO3-N to the indirect N2O (EF5).
+        Flooded rice other than upland rice has no balance (None)."""
         self._check_fractions()
         total_fert_nitrogen = self._compute_total_fert_nitrogen()
         organic_nitrogen = self.nitrogen_from_all_manure + self.nitrogen_from_other_orga_fert
@@ -114,12 +126,20 @@ class NModel(object):
         nox = self._compute_nox_as_no2(total_fert_nitrogen, ammonia_total)
         ef1fr = self._ef1fr()
         n2o_direct_as_n = self._compute_direct_n2o_as_n(self.nitrogen_from_mineral_fert, organic_nitrogen, ef1fr)
-        no3asNleach = self.computeNO3leachAsN(ammonia_total, nox, n2o_direct_as_n)
+        sqcb_no3_as_n = self.computeNO3leachAsN(ammonia_total, nox, n2o_direct_as_n)
+        sqcb_ground, sqcb_surface = self._split_n3oasNleach_between_ground_and_surface_waters(sqcb_no3_as_n)
+        self.last_sqcb_nitrate = {"no3_as_n": sqcb_no3_as_n, "nitrate_to_groundwater": sqcb_ground,
+                                  "nitrate_to_surfacewater": sqcb_surface}
+        self.last_written_method = nitratebalance.written_method(self.crop, self.rice_water_regime)
+        written_balance = self.last_written_method == "balance"
+        self.last_balance_nitrate = self._compute_balance_nitrate(ammonia_total, nox, n2o_direct_as_n,
+                                                                  written=written_balance)
+        written = self.last_balance_nitrate if written_balance else self.last_sqcb_nitrate
+        no3asNleach, no3gw, no3sw = (written["no3_as_n"], written["nitrate_to_groundwater"],
+                                     written["nitrate_to_surfacewater"])
         n2o = self._compute_n2o_total(self.nitrogen_from_mineral_fert,
                                       organic_nitrogen + self.nitrogen_from_crop_residues + self._compute_n_som(),
                                       ammonia_total, nox, no3asNleach, ef1fr)
-        no3gw, no3sw = self._split_n3oasNleach_between_ground_and_surface_waters(no3asNleach)
-        self.last_balance_nitrate = self._compute_balance_nitrate(ammonia_total, nox, n2o_direct_as_n)
         return {"m_N_ammonia_total": ammonia_total,
                 "m_N_nitrate_to_groundwater": no3gw,
                 "m_N_nitrate_to_surfacewater": no3sw,
@@ -194,7 +214,8 @@ class NModel(object):
 
         direct   = EF1 (Table 11.1, by climate and N input) or EF1FR x N inputs (Eq. 11.1)
         indirect = EF4 (Table 11.3, by climate) x (NH3-N + NOx-N) + EF5 x leached NO3-N (Eq. 11.9 and 11.10)
-        The volatilised and leached N are those of the tool (EMEP/EEA NH3 and NOx, SQCB nitrate), not FracGASF,
+        The volatilised and leached N are those of the tool (EMEP/EEA NH3 and NOx, nitrate of the written method:
+        nitrogen balance or SQCB, decision L81), not FracGASF,
         FracGASM and FracLEACH. The legacy code added the volatilised N to the direct term with EF1 and had no
         N_som and no rice factor.
         """
@@ -213,15 +234,25 @@ class NModel(object):
         norg = self._compute_nitrogen_in_soil_orga_matter(corg)
         return self._compute_nitrogen_leaching(s, norg)
 
-    def _compute_balance_nitrate(self, ammonia_total, nox, n2o_direct_as_n):
-        """Nitrate of the nitrogen balance x leaching coefficient (decision L77), computed next to SQCB and not written:
-        SQCB stays the nitrate of the datasets and of the indirect N2O until FC decides.
+    def _compute_balance_nitrate(self, ammonia_total, nox, n2o_direct_as_n, written=False):
+        """Nitrate of the nitrogen balance x leaching coefficient (decisions L77, L80, L81). Written (nitrate of the
+        dataset and NO3-N of EF5) when nitratebalance.written_method gives "balance": the annual crops that are not
+        flooded and upland rice (DC-1); a check for the perennial crops.
 
-        balance = mineral N + available organic N + N_som + irrigation water N + Mh x t
-                  - N uptake - NH3-N - NOx-N - direct N2O-N (the losses of the N supply of SQCB, Fix F3)
-        Mh = soil_mineralisation_n, the annual soil N mineralisation of SALCA-NO3 (Richner et al. 2014 Table 3 and
-        Annex 1, correction factors of the Agroscope SALCA code v1.0.1; decision L80, models/soilmineralisation.py),
-        times the occupation period t = 1 / crop_cycle_per_year.
+        balance = mineral N + available organic N + N_som + irrigation water N + Mh_cycle
+                  - N uptake - tree N requirement - NH3-N - NOx-N - direct N2O-N (the losses of the N supply of SQCB,
+                  Fix F3)
+        Mh_cycle = soil_mineralisation_n x corr_LU x t, divided by 1.2 for the perennial crops. soil_mineralisation_n is
+        the annual soil N mineralisation Mh_yr of SALCA-NO3 (Richner et al. 2014 Table 3 and Annex 1, correction factors
+        of the Agroscope SALCA code v1.0.1; decision L80, models/soilmineralisation.py); t = 1 / crop_cycle_per_year.
+        corr_LU = 1 + 0.10 x (LU - 1), LU = manure N applied in the year (nitrogen_from_all_manure x
+        crop_cycle_per_year; other organic fertilisers excluded) / 110 kg N per DGVE (DC-5). 1.2: factor of intensive
+        permanent grassland of SALCA-NO3 (section 5.2.5): no tillage under an orchard sward (DC-2).
+        Tree N requirement (DC-3, nitratebalance.tree_n_requirement, data/tree_n_requirement.csv): N taken up in the
+        year by the non-fruit organs of the 30 perennial crops (gross: new leaves, wood growth, prunings, roots), 0 for
+        the annual crops; in the balance only (nitrogen_uptake_by_crop, SQCB, the direct N2O and the fertiliser
+        defaults keep the rule of L32). Rows with 0 and no source: warning when the balance is written (the report
+        counts them in the check mode).
         Crop residue N not in the balance (decision L80): Table 3 of Richner et al. (2014) is a net field
         mineralisation (Annex 1 ch. 3: N uptake - N fertiliser + (Nmin autumn - Nmin spring) on fertilised fields
         whose residues are returned), so the N of the residues incorporated every year is already inside Mh; adding
@@ -229,17 +260,25 @@ class NModel(object):
         net term Mr of incorporated cereal straw -20 kg N/ha). The residue N stays in the direct N2O (L64) and is not
         in the returned dict (NModel.nitrogen_from_crop_residues). N_som (net SOC loss, L64) stays: it is a flow
         outside the steady state.
-        Limits of Mh: Swiss calibration; no tillage, meadow, catch crop, grassland, fertiliser-month, winter-rain or
-        sward term; corr_LU = 1; humus = OC x 1.72; temperature factor capped at 1 above 10.16 degC. Perennial crops
-        with a low N uptake give a high balance nitrate (apple_FR; open point "perennial crop N uptake").
+        Limits of Mh: Swiss calibration; no tillage, meadow, catch crop, fertiliser-month or winter-rain term;
+        humus = OC x 1.72; temperature factor capped at 1 above 10.16 degC; manure N applied, not excreted.
         NO3-N   = max(balance, 0) x coefficient (nitratebalance.weighted_leached_fraction) at the drainage-season
                   rain of the crop cycle, drainage_season_precipitation x t (t = 1 / crop_cycle_per_year; the
                   irrigation water is not counted); split between ground and surface water with drained_part.
+                  A negative balance gives 0, with a warning when the balance is written (DC-4).
         Flooded crops (crop_types.csv: rice) other than upland rice (rice_water_regime "upland"): None, SQCB only.
-        Returns a dict with the terms, the coefficient and the nitrate [kg NO3] to ground and surface water.
+        Returns a dict with the terms, corr_lu, tree_n_requirement_missing (row with 0 and no source), the
+        coefficient and the nitrate [kg NO3] to ground and surface water.
         """
         if ricech4model.is_flooded(self.crop) and ricech4model.water_regime(self.rice_water_regime) != "upland":
             return None
+        t = self._duration_years()
+        corr_lu = soilmineralisation.corr_lu(self.nitrogen_from_all_manure * self.crop_cycle_per_year)
+        mh_cycle = self.soil_mineralisation_n * corr_lu * t
+        if nitratebalance.is_perennial(self.crop):
+            mh_cycle /= soilmineralisation.perennial_divisor()
+        tree_n, tree_n_missing = nitratebalance.tree_n_requirement(
+            self.crop, self.yield_main_product_per_crop_cycle, self.crop_cycle_per_year)
         terms = {
             "mineral_n": self.nitrogen_from_mineral_fert,
             "available_organic_n": self.available_nitrogen_from_organic_fert,
@@ -247,18 +286,26 @@ class NModel(object):
             "irrigation_water_n": nitratebalance.irrigation_water_n(
                 self.irrigation_water_nitrate, self.irrigation_water_nitrate_unit, self.water_use_total,
                 self.irrigated),
-            "soil_mineralisation_n": self.soil_mineralisation_n * self._duration_years(),
+            "soil_mineralisation_n": mh_cycle,
             "n_uptake": -self.nitrogen_uptake_by_crop,
+            "tree_n_requirement_n": -tree_n,
             "nh3_n": -NH3_TO_N_FACTOR * ammonia_total,
             "nox_n": -NO2_TO_N_FACTOR * nox,
             "direct_n2o_n": -n2o_direct_as_n,
         }
         balance = sum(terms.values())
-        rain = self.drainage_season_precipitation * self._duration_years()
+        if written and tree_n_missing:
+            warnings.warn("tree N requirement not available for %s: 0 in the nitrogen balance (decision L81)"
+                          % self.crop)
+        if written and balance < 0.0:
+            warnings.warn("N inputs below the N uptake: the nitrogen balance is negative (%.1f kg N), nitrate "
+                          "leaching 0 (decision L81)" % balance)
+        rain = self.drainage_season_precipitation * t
         coefficient = nitratebalance.weighted_leached_fraction(self.leaching_soil_shares, rain)
         no3_as_n = max(balance, 0.0) * coefficient
         ground, surface = self._split_n3oasNleach_between_ground_and_surface_waters(no3_as_n)
-        return dict(terms, balance=balance, drainage_rain_mm=rain, coefficient=coefficient, no3_as_n=no3_as_n,
+        return dict(terms, balance=balance, corr_lu=corr_lu, tree_n_requirement_missing=tree_n_missing,
+                    drainage_rain_mm=rain, coefficient=coefficient, no3_as_n=no3_as_n,
                     nitrate_to_groundwater=ground, nitrate_to_surfacewater=surface)
 
     def _compute_carbon_in_soil_orga_matter(self):  # kg C/kg soil * kg soil/m3 * m3/ha -> kg C/ha

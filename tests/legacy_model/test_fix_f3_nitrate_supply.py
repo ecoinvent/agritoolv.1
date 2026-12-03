@@ -25,6 +25,7 @@ BASE_INPUTS = {
     "available_nitrogen_from_organic_fert": 0.0, "irrigated": "no", "irrigation_water_nitrate": None,
     "irrigation_water_nitrate_unit": None, "drainage_season_precipitation": 0.0,
     "leaching_soil_shares": {(90, "loam", "well"): 1.0}, "soil_mineralisation_n": 0.0,
+    "yield_main_product_per_crop_cycle": 6000.0,
 }
 
 

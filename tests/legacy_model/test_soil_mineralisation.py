@@ -96,7 +96,8 @@ def test_mh_annual_and_per_cycle():
     assert mh == pytest.approx(103.99, rel=REL)
     model = _model(soil_mineralisation_n=mh, crop_cycle_per_year=1.0 / 0.792)
     model.compute()
-    assert model.last_balance_nitrate["soil_mineralisation_n"] == pytest.approx(82.36, rel=REL)
+    # no manure: corr_LU 0.90 (decision L81, DC-5); 103.99 x 0.90 x 0.792 = 74.12 (L80: 82.36)
+    assert model.last_balance_nitrate["soil_mineralisation_n"] == pytest.approx(74.12, rel=REL)
 
 
 def test_crop_residue_n_is_not_in_the_balance():
@@ -109,11 +110,14 @@ def test_crop_residue_n_is_not_in_the_balance():
 
 
 # Regression cases with Da 1300 and f 1 as fixed test inputs (brief of FC, 2026-11-30), not the table values.
+# Decision L81: x corr_LU (wheat_IT 0.95282, apple_FR 0.92318), apple_FR / 1.2 and tree N requirement -79.0:
+# wheat_IT 103.99 x 0.95282 x 0.791667 = 78.44, balance 72.70, NO3 168.57 (L80: 82.36, 76.62, 177.7);
+# apple_FR 111.74 x 0.92318 / 1.2 = 85.96, balance 51.52, NO3 167.78 (L80: 111.74, 156.30, 509.0).
 CASES = {
-    "wheat_IT": {"humus": 2.2, "clay": 25.6, "mh": 103.99, "mh_cycle": 82.36, "balance": 76.62,
-                 "coefficient": 0.5238, "no3": 177.7},
-    "apple_FR": {"humus": 2.7, "clay": 20.7, "mh": 111.74, "mh_cycle": 111.74, "balance": 156.30,
-                 "coefficient": 0.7356, "no3": 509.0},
+    "wheat_IT": {"humus": 2.2, "clay": 25.6, "mh": 103.99, "mh_cycle": 78.44, "balance": 72.70,
+                 "coefficient": 0.5238, "no3": 168.57},
+    "apple_FR": {"humus": 2.7, "clay": 20.7, "mh": 111.74, "mh_cycle": 85.96, "balance": 51.52,
+                 "coefficient": 0.7356, "no3": 167.78},
 }
 
 
@@ -125,7 +129,7 @@ def test_balance_of_the_regression_cases_with_mh(name):
     sequence, _ = _sequence(name, soil_mineralisation_n=mh)
     result = sequence.nModel.last_balance_nitrate
     assert result["soil_mineralisation_n"] == pytest.approx(case["mh_cycle"], rel=REL)
-    terms = {k: v for k, v in BALANCE_TERMS[name].items() if k not in ("soil_mineralisation_n", "balance")}
+    terms = {k: v for k, v in BALANCE_TERMS[name].items() if k not in ("soil_mineralisation_n", "balance", "corr_lu")}
     for term, expected in terms.items():
         assert result[term] == pytest.approx(expected, abs=1e-4), term
     assert result["balance"] == pytest.approx(case["balance"], rel=REL)

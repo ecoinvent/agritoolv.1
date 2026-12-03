@@ -3843,3 +3843,120 @@ The 20 largest absolute differences (balance - SQCB, kg NO3/ha and crop cycle):
   variables (output unchanged).
 - Tests: `tests/legacy_model/test_soil_mineralisation.py`; the balance terms of `test_nitrate_balance.py` updated.
 - TerraClimate tmax and tmin are now read by a build script (`data/external_data/README.md`).
+
+## 66. Nitrate of the nitrogen balance written for the annual crops; perennial Mh, tree N requirement and livestock units (decision L81, 2026-12-03)
+
+Decisions DC-1 to DC-5 of FC (2026-11-30 and 2026-12-03), implemented in `models/nmodel.py`,
+`models/nitratebalance.py` (`written_method`, `is_perennial`, `tree_n_requirement`) and `models/soilmineralisation.py`
+(`corr_lu`, `perennial_divisor`); data `data/tree_n_requirement.csv` and three rows of `data/salca_mh_parameters.csv`.
+
+| | Rule |
+|---|---|
+| DC-1 written nitrate | Balance for the annual crops that are not flooded and for upland rice; SQCB for the 30 perennial crops and flooded rice. The written NO3-N enters EF5. Both methods are computed for every crop. |
+| DC-2 perennial Mh | Mh / 1.2 (intensive permanent grassland, Richner et al. 2014 section 5.2.5, p. 15) |
+| DC-3 tree N requirement | `tree_n_requirement_n` = per_t_fruit x yield [t per crop cycle] or per_ha x t, subtracted in the balance only |
+| DC-4 zeros | Negative balance -> 0 with a warning when the balance is written |
+| DC-5 livestock units | corr_LU = 1 + 0.1 x (LU - 1), LU = manure N applied per year / 110 kg N per DGVE |
+
+Balance (kg N per ha and crop cycle):
+
+    balance = mineral N + available organic N + N_som + irrigation water N + Mh_yr x corr_LU x t (/ 1.2 perennial)
+              - N uptake - tree N requirement - NH3-N - NOx-N - direct N2O-N
+
+### Sources of the new parameters
+
+| Parameter | Value | Source (checked in the PDF) |
+|---|---|---|
+| Perennial divisor | 1.2 | Richner et al. (2014) section 5.2.5, p. 15: Mh of permanent grassland reduced by 1.2 (intensive), 1.72 (medium), 2.24 (extensive) |
+| N per DGVE | 110 kg N/yr | Richner et al. (2014) list of abbreviations, p. 24 (dairy cow 6000 kg milk); GRUDAF 2009 Table 35: dairy cow 6500 kg milk 115 kg N |
+| Change per DGVE | 10 % | Richner et al. (2014) section 5.2.3, p. 14: monthly mineralisation +/- 10 % per DGVE/ha of deviation from 1 DGVE/ha; SALCA code line 654 (min_incr_LU) |
+
+The brief gave p. 15 for the 110 kg N and the 10 %; the PDF has them on p. 24 and p. 14.
+
+Tree N requirement (`data/tree_n_requirement.csv`, signed by FC):
+
+| Crop | Value | Derivation |
+|---|---|---|
+| apple, pear | 79.0 kg N/(ha yr) | GRUD 2017 Modul 13 Table 2 (Batjer et al. 1952), 40 t/ha: fruit 20 + leaves 43 + wood 15.5 + buds and fallen wood 10.5 + prunings 10 = 99; minus the fruit (yield term) |
+| apricot | 2.77 kg N/t | Vida Rural 2008 n. 262 (Aragon) cuadro II-III: 5.2 kg N/t x (1 - 0.467 fruit share) |
+| peach, almond | 2.56 kg N/t | same, 4.8 kg N/t; almond proxy peach (whole fruit) |
+| orange (fresh, processing) | 4.62 kg N/t | Vida Rural 2006 n. 237 (IVIA) cuadro I: adult tree 667 g N gross, 453 g net of the 32 % translocated from the old leaves; cuadro II 416 trees/ha (6 x 4 m): 188 kg N/ha - fruit N 49.3 at 30 t = 139 / 30 t |
+| mandarin | 5.22 kg N/t | 454 trees/ha (5.5 x 4 m): 206 - 49.3 = 157 / 30 t |
+| lemon, citruslime | 2.66 kg N/t | 285 trees/ha (7 x 5 m): 129 - 49.3 = 80 / 30 t |
+| olive | 5.1 kg N/t | Vida Rural 1997 n. 49 (Jaen): 25 kg N/ha at 80 trees/ha and 2.6 t/ha, minus fruit N 11.8 = 13.2 / 2.6 t |
+| grape | 30 kg N/(ha yr) | COMIFER 2013 vine sheet: lower bound of 30-60 kg N/ha (6-10 t/ha), provisional proxy |
+| 15 crops without source | 0, warning | banana, cashew, cocoa, coconut, coffee (2), mango, palm, pineapple, pomegranate, tea, mulberry, blueberry, raspberry, cranberry |
+| asparagus (2), sugarcane | 0 | residues or whole plant already in the N uptake (L28) |
+
+Check: Richtlinien fuer die sachgerechte Duengung im Obstbau (AT) section 3.3.2: uptake of an orchard 70-80 kg N/ha
+against a removal with the fruit of 30-60 kg N/ha.
+
+The warning rows are marked in a column `no_source_warning` added to the signed table: DC-3 lists asparagus and
+sugarcane as 0 without warning, although their source cell is empty like the 15 warning rows. FC approved the column on 2026-12-03 as part of the signature of the table (30 rows signed, 15 with yes).
+
+The warning of the tree term without a source does not fire as long as the perennial crops are not written (DC-1): it becomes active with the re-evaluation of DC-1 for the perennial crops; until then the report counts the rows.
+
+### Regression cases
+
+| | written method | Mh_yr | corr_LU | Mh in the balance | tree N | balance kg N | coefficient | balance NO3 | SQCB NO3 |
+|---|---|---|---|---|---|---|---|---|---|
+| wheat_IT | balance | 118.02 | 0.95282 (58.105 kg N/yr, LU 0.52823) | 89.0246 (x 0.791667) | 0 | 83.2857 | 0.523756 | 193.10 | 129.96 |
+| apple_FR | SQCB | 121.43 | 0.92318 (25.5 kg N/yr) | 93.4183 (/ 1.2) | 79.0 | 58.9758 | 0.735631 | 192.05 | 174.91 |
+| rice_IN | SQCB | 111.78 | | | | flooded: no balance | | | 161.81 |
+
+| Output (kg/ha) | wheat_IT before | wheat_IT after |
+|---|---|---|
+| nitrate to groundwater | 90.9731 | 135.172 |
+| nitrate to surface water | 38.9885 | 57.931 |
+| N2O | 3.23644 | 3.48295 |
+
+wheat_IT: NO3-N 83.2857 x 0.523756 = 43.6214 kg N; NO3 x 62.0049/14.0067 = 193.10, split 0.7 / 0.3 (drained_part
+0.3); N2O 3.2364 + (43.6214 - 29.3579) x 0.011 x 44.013/28.0134 = 3.48295. The brief rounded the coefficient to 0.5238
+(NO3-N 43.6250, 135.18 / 57.94 / 3.4830); the model, the snapshot and the tests use the exact coefficient. NOx unchanged. apple_FR and rice_IN: all
+outputs unchanged (SQCB written); the apple_FR balance is a check, 540.5 -> 192.05 kg NO3/ha (L80 -> L81).
+
+### Default datasets (`scripts/compare_nitrate_methods.py`)
+
+| Group | datasets | main before L81: ratio median (quartiles), zeros | L81: ratio median (quartiles), zeros | median balance / SQCB kg NO3/ha |
+|---|---|---|---|---|
+| annual, balance written | 878 | 0.81 (0.39-1.41), 53 | 0.76 (0.36-1.32), 57 | 212.3 / 221.5 |
+| perennial, SQCB written | 597 | 1.46 (0.84-2.05), 6 | 0.80 (0.37-1.30), 46 | 203.8 / 217.0 |
+| flooded rice, SQCB written | 29 | no balance | no balance | |
+| all | 1475 | 1.05 (0.51-1.69), 59 | 0.78 (0.36-1.31), 103 | 210.2 / 218.5 |
+
+Zeros by cause (L81): annual 41 with N inputs below the N uptake, 15 negative after the gaseous losses, 1 without
+drainage-season rain; perennial 32, 13 and 1. corr_LU of the default datasets: annual median 0.936 (0.901-1.255, 41
+above 1), perennial 0.917 (0.903-1.077): the default manure is mostly below 110 kg N per year. Mulberry and pomegranate
+have no default yield and no default dataset.
+
+Perennial crops (balance as a check), median balance NO3 / SQCB NO3 per crop with corr_LU and at corr_LU = 1 (the
+expected values of FC, computed at corr_LU = 1, are reproduced exactly):
+
+| crop | datasets | ratio | ratio at corr_LU = 1 (expected) | zeros (at corr_LU = 1) | median tree N kg N/ha |
+|---|---|---|---|---|---|
+| apple | 31 | 0.35 | 0.41 (0.41) | 4 (1) | 79.0 |
+| pear | 31 | 0.35 | 0.41 (0.41) | 5 (2) | 79.0 |
+| orange_fresh | 29 | 0.23 | 0.31 (0.31) | 8 (8) | 79.8 |
+| mandarin | 22 | 0.02 | 0.07 (0.07) | 10 (7) | 99.4 |
+| lemon, citruslime | 25 | 0.84 | 0.98 (0.98) | 1 (1) | 50.0 |
+| apricot | 25 | 1.06 | 1.12 (1.12) | 0 (0) | 17.5 |
+| peach | 27 | 0.75 | 0.85 (0.85) | 0 (0) | 32.9 |
+| olive | 13 | 1.33 | 1.44 (1.44) | 0 (0) | 12.6 |
+| almond | 15 | 1.27 | 1.38 (1.38) | 1 (1) | 3.7 |
+| grape | 31 | 1.01 | 1.08 (1.08) | 0 (0) | 30.0 |
+
+215 of the 597 perennial datasets have a tree term of 0 without a source (warning in the written mode, counted by the
+report; the warning stays silent until DC-1 is re-evaluated for the perennial crops). Orange and mandarin: the IFA mineral N rates of MX and CI are below the citrus requirement (open point).
+
+### Checks of DC-1
+
+Mass balance (1475 default datasets, main before L81): the SQCB NO3-N exceeds the N surplus of the balance in 249
+datasets and all the N inputs (mineral, available organic, N_som, irrigation water, Mh) in 44 (FI, CR, CA, EC, ID).
+With L81: 417 and 52. Both sets are reported: L81 lowers Mh in the balance (corr_LU, median 0.936 for the annual
+and 0.917 for the perennial crops, and the perennial divisor 1.2), so the N surplus falls and SQCB exceeds it more
+often; the SQCB values themselves do not change.
+
+FracLEACH check, NO3-N / (mineral N + available organic N), median of the 1475 default datasets: main before L81
+SQCB 0.63, balance 0.74; L81 SQCB 0.63, balance 0.54 (annual crops: SQCB 0.60, balance 0.53), the balance lower for
+the same reason, against FracLEACH of IPCC
+2019 Table 11.3, 0.24 (0.01-0.73): both methods leach more than the IPCC default; kept as a limit.

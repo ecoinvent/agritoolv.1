@@ -8,28 +8,37 @@ monthly mineralisation of a soil with 2 % humus and 15 % clay (0-20 cm) and 1 LU
 humus and for the bulk density are those of the Agroscope SALCA code v1.0.1 (commit 2cf3c75, 2026-10-14;
 SALCAnitrate/SALCAnitrate_field.py lines 648-651 and 659; Nemecek et al. 2024, Int J LCA 29: 433-455):
 
-    Mh_yr           = Mh_valley x corr_clay_humus x corr_dens x corr_LU x f_climate        [kg N/(ha yr)]
+    Mh_yr           = Mh_valley x corr_clay_humus x corr_dens x f_climate                  [kg N/(ha yr)]
     corr_clay_humus = 1 + (humus - 2) x (0.04 - 0.001 x (clay - 15)) - 0.01 x (clay - 15),
                       humus and clay in %, humus capped at 15 and clay at 50
     corr_dens       = bulk density [kg/m3] / 1350
-    corr_LU         = 1 (reference 1 LU/ha)
     f_climate       = min(1, max(0.5, (Mh_valley - slope x (T_valley - T)) / Mh_valley)),
                       slope = (Mh_valley - Mh_mountain) / 4.7 = 6.02 kg N per degC, T_valley = 10.16 degC
                       (mean of the 12 monthly valley temperatures of Fig. 5, read from the vector coordinates of the
                       PDF figure), T = mean annual air temperature
 
-humus = organic carbon x 1.72 (COMIFER 2013 p. 33). All values in data/salca_mh_parameters.csv. The functions accept
-numbers and numpy arrays (scripts/build_salca_mh.py).
+humus = organic carbon x 1.72 (COMIFER 2013 p. 33). Mh_yr is the default soil_mineralisation_n (data/salca_mh_soil_climate.csv,
+built by scripts/build_salca_mh.py); the nitrogen balance applies the two corrections that depend on the dataset
+(decision L81):
+
+    corr_LU         = 1 + 0.10 x (LU - 1), LU = annual manure N applied / 110 kg N per DGVE, LU >= 0, no upper bound
+                      (Richner et al. 2014 section 5.2.3, p. 14: 10 % per DGVE/ha of deviation from 1 DGVE/ha;
+                      DGVE = 110 kg N excreted per year, list of abbreviations p. 24; SALCA code line 654, min_incr_LU;
+                      DC-5, replaces corr_LU = 1 of L80)
+    perennial crops: Mh / 1.2, factor of intensive permanent grassland (Richner et al. 2014 section 5.2.5, p. 15): Table 3
+                      is derived for tilled arable land, there is no tillage under an orchard sward (DC-2)
+
+All values in data/salca_mh_parameters.csv. The functions accept numbers and numpy arrays (scripts/build_salca_mh.py).
 
 Mh is a net field mineralisation: Annex 1 ch. 3 derives it as N uptake - N fertiliser + (Nmin autumn - Nmin spring)
 on fertilised fields whose residues are returned, so the N of the residues incorporated every year is already inside
 the 120 kg N/ha of the reference soil; the nitrogen balance therefore has no crop residue term (decision L80).
 
-Limits (decision L80): calibration on Swiss arable soils; no tillage, meadow, catch crop, grassland, fertiliser-month,
-winter-rain or sward term of SALCA-NO3; corr_LU = 1; humus = OC x 1.72 assumed; the whole annual mineralisation
-counts (no monthly split), times the occupation period of the crop cycle; f_climate is capped at 1 above 10.16 degC
-(no extrapolation of the slope to warmer climates) and floored at 0.5. Perennial crops: with a low N uptake (apple_FR
-36 kg N/ha) and no sward term the balance nitrate is high (open point "perennial crop N uptake").
+Limits (decisions L80, L81): calibration on Swiss arable soils; no tillage, meadow, catch crop, fertiliser-month or
+winter-rain term of SALCA-NO3; humus = OC x 1.72 assumed; the whole annual mineralisation counts (no monthly split),
+times the occupation period of the crop cycle; f_climate is capped at 1 above 10.16 degC (no extrapolation of the
+slope to warmer climates) and floored at 0.5; the manure N of corr_LU is the N applied, after the storage and
+application losses, not the N excreted.
 """
 import dataloader
 
@@ -82,5 +91,24 @@ def f_climate(mean_annual_temperature_c):
 
 
 def mh_annual(corr_clay_humus_value, corr_dens_value, f_climate_value):
-    """Annual soil mineralisation Mh_yr [kg N/(ha yr)] from the three factors (corr_LU = 1)."""
+    """Annual soil mineralisation Mh_yr [kg N/(ha yr)] from the three soil and climate factors (corr_LU and the
+    perennial divisor are applied in the nitrogen balance, decision L81)."""
     return par("mh_reference_valley") * corr_clay_humus_value * corr_dens_value * f_climate_value
+
+
+def livestock_units(manure_n_per_year):
+    """Livestock units LU [DGVE/ha] of the manure N applied in the year [kg N/(ha yr)]: manure N / 110, never negative
+    (decision L81, DC-5)."""
+    return max(manure_n_per_year, 0.0) / par("n_excretion_per_lu_kg_n_per_year")
+
+
+def corr_lu(manure_n_per_year):
+    """Correction of the mineralisation for the livestock units: 1 + 0.10 x (LU - 1), no upper bound (Richner et al.
+    2014 section 5.2.3, p. 14; decision L81, DC-5). No manure: 0.90."""
+    return 1.0 + par("mineralisation_change_per_lu") * (livestock_units(manure_n_per_year) - 1.0)
+
+
+def perennial_divisor():
+    """Divisor of Mh for the perennial crops, 1.2 (intensive permanent grassland, Richner et al. 2014 section 5.2.5,
+    p. 15; decision L81, DC-2)."""
+    return par("perennial_mineralisation_divisor")
