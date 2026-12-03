@@ -51,7 +51,8 @@ class NModel(object):
       m_N_nitrate_to_groundwater: kg NO3 / (ha*crop cycle)
       m_N_nitrate_to_surfacewater: kg NO3 / (ha*crop cycle)
         (nitrate of the written method, nitratebalance.written_method: the nitrogen balance for the annual crops
-        that are not flooded and for upland rice, SQCB-NO3 for the perennial crops and flooded rice; decision L81)
+        that are not flooded, for upland rice and for the 13 perennial crops with nitrate_written_method = balance in
+        data/tree_n_requirement.csv, SQCB-NO3 for the other perennial crops and flooded rice; decisions L81, L82)
       m_N_N2o_air: kg N2O / (ha*crop cycle)
       m_N_Nox_as_n2o_air: kg NOx as N2O / (ha*crop cycle)
     """
@@ -237,7 +238,8 @@ class NModel(object):
     def _compute_balance_nitrate(self, ammonia_total, nox, n2o_direct_as_n, written=False):
         """Nitrate of the nitrogen balance x leaching coefficient (decisions L77, L80, L81). Written (nitrate of the
         dataset and NO3-N of EF5) when nitratebalance.written_method gives "balance": the annual crops that are not
-        flooded and upland rice (DC-1); a check for the perennial crops.
+        flooded and upland rice (L81, DC-1) and the perennial crops with nitrate_written_method = balance in
+        data/tree_n_requirement.csv (L82, DC-6); a check for the other perennial crops.
 
         balance = mineral N + available organic N + N_som + irrigation water N + Mh_cycle
                   - N uptake - tree N requirement - NH3-N - NOx-N - direct N2O-N (the losses of the N supply of SQCB,
@@ -251,8 +253,8 @@ class NModel(object):
         Tree N requirement (DC-3, nitratebalance.tree_n_requirement, data/tree_n_requirement.csv): N taken up in the
         year by the non-fruit organs of the 30 perennial crops (gross: new leaves, wood growth, prunings, roots), 0 for
         the annual crops; in the balance only (nitrogen_uptake_by_crop, SQCB, the direct N2O and the fertiliser
-        defaults keep the rule of L32). Rows with 0 and no source: warning when the balance is written (the report
-        counts them in the check mode).
+        defaults keep the rule of L32; the citrus floor of the default mineral N uses it, L82 DC-7). Rows with 0 and no
+        source: warning when the balance is written (none of them is written, L82 DC-9; the report counts them).
         Crop residue N not in the balance (decision L80): Table 3 of Richner et al. (2014) is a net field
         mineralisation (Annex 1 ch. 3: N uptake - N fertiliser + (Nmin autumn - Nmin spring) on fertilised fields
         whose residues are returned), so the N of the residues incorporated every year is already inside Mh; adding

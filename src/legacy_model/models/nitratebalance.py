@@ -1,8 +1,8 @@
-"""Nitrate leaching from a nitrogen balance and a leaching coefficient (decisions L77, L81).
+"""Nitrate leaching from a nitrogen balance and a leaching coefficient (decisions L77, L81, L82).
 
 NO3-N = N balance x leaching coefficient, computed next to the SQCB-NO3 regression for every crop except the flooded
 crops (column "flooded" of data/crop_types.csv) other than upland rice, which keep SQCB only. written_method() selects
-the nitrate written in the dataset and used in the indirect N2O (decision L81, DC-1).
+the nitrate written in the dataset and used in the indirect N2O (decisions L81 DC-1, L82 DC-6).
 
 Leaching coefficient: Sio J., Serra J., Lopez A., Boixadera J., Teixidor N. (2008) Gestio de l'adobat nitrogenat en
 el conreu dels cereals d'hivern, 4th ed., DAR Generalitat de Catalunya / Fundacio Mas Badia, Taula 6 (p. 5),
@@ -138,23 +138,33 @@ def is_perennial(crop):
 
 
 def written_method(crop, rice_water_regime):
-    """Nitrate written in the dataset and used in the indirect N2O (EF5): "balance" or "sqcb" (decision L81, DC-1).
+    """Nitrate written in the dataset and used in the indirect N2O (EF5): "balance" or "sqcb" (decisions L81 DC-1,
+    L82 DC-6).
 
     Flooded crops (column flooded of data/crop_types.csv: rice): "balance" for upland rice (rice_water_regime
     "upland"), "sqcb" when the regime is not given or is any other regime. Perennial crops
-    (planting_amortised_over_lifetime = yes): "sqcb", until the balance with the tree N requirement has been re-evaluated
-    (scripts/compare_nitrate_methods.py). Annual crops that are not flooded (crop_type annual, flooded no): "balance".
+    (planting_amortised_over_lifetime = yes): column nitrate_written_method of data/tree_n_requirement.csv (L82,
+    DC-6): "balance" for the crops with a sourced tree N requirement (apple, pear, apricot, peach, almond and the five
+    citrus crops) and for the crops with no missing term (asparagus and sugarcane: residues or whole plant already in
+    the N uptake, L28); "sqcb" for olive and grape and for the 15 crops whose tree N requirement is 0 without a source.
+    Annual crops that are not flooded (crop_type annual, flooded no): "balance".
 
     Reason (DC-1): for the annual crops the balance has a mass constraint that SQCB lacks (in the default datasets the
     SQCB NO3-N exceeds the N surplus in 249 of 1475 and all the N inputs in 44), it falls with the drainage-season rain
-    (cold countries: the balance halves, SQCB does not fall), and its zeros are defects of the defaults. Both methods
-    stay computed for every crop (NModel.last_balance_nitrate, NModel.last_sqcb_nitrate).
+    (cold countries: the balance halves, SQCB does not fall), and its zeros are defects of the defaults. DC-6: the
+    balance is written where no term of it is missing; olive and grape stay on SQCB (SQCB above the balance surplus in
+    only 1 of their 44 default datasets, balance 1.20 x SQCB, above the SALCA vineyard default of 30; grape term
+    provisional), and so do the crops whose tree term is 0 without a source. Both methods stay computed for every crop
+    (NModel.last_balance_nitrate, NModel.last_sqcb_nitrate).
     """
     row = _crop_type_row(crop)
     if row["flooded"] == "yes":
         return "balance" if ricech4model.water_regime(rice_water_regime) == "upland" else "sqcb"
     if row["planting_amortised_over_lifetime"] == "yes":
-        return "sqcb"
+        methods = dataloader.perennial_nitrate_written_methods()
+        if crop not in methods:
+            raise ValueError("Perennial crop %r has no row in %s" % (crop, dataloader.TREE_N_REQUIREMENT_TABLE))
+        return methods[crop]
     if row["crop_type"] == "annual":
         return "balance"
     raise ValueError("No written nitrate method for crop %r (crop_types.csv: %r)" % (crop, row))

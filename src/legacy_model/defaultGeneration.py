@@ -568,15 +568,45 @@ class MineralNitrogenDefaultGenerator(object):
     Guidelines v3.0 section 3.6.2, total N input = N uptake) x N uptake (decision L28); level 2 where IFA gives a
     rate for the crop and country (decision L33): k x N uptake - organic N, which is the IFA rate x N uptake / N
     uptake at the default yield. Other crops: the IFA rate x yield / default yield where IFA gives a rate (decision
-    L34), else the rule of MINERAL_N_RULE_WITHOUT_IFA_RATE (decision L57, see without_ifa_rate)."""
+    L34), else the rule of MINERAL_N_RULE_WITHOUT_IFA_RATE (decision L57, see without_ifa_rate).
+
+    Floor (decision L82, DC-7): for the crops with mineral_n_floor = yes in data/tree_n_requirement.csv (the five citrus
+    crops) the default is max(that value, N uptake + tree N requirement), see floor. Only the default: a mineral N
+    given in the template is never changed."""
     def generateDefault(self, field, generators):
-        need, organic_n = self.need(generators)
+        value = self.without_floor(generators)
+        floor = self.floor(generators)
+        if floor is not None and floor > value:
+            warnings.warn("Crop '%s': default mineral N raised to the N uptake + tree N requirement (%.1f kg N; "
+                          "decision L82)" % (generators["crop"], floor))
+            return floor
+        return value
+
+    @classmethod
+    def without_floor(cls, generators):
+        """Default mineral N of decisions L28, L33, L34 and L57, before the floor of decision L82."""
+        need, organic_n = cls.need(generators)
         level2 = _level2(generators["crop"], generators["country"], "n", need, organic_n)
         if level2 is not None:
             return level2
         if generators["crop"] in N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP:
-            return self.level1(generators)
-        return self.without_ifa_rate(generators)
+            return cls.level1(generators)
+        return cls.without_ifa_rate(generators)
+
+    @staticmethod
+    def floor(generators):
+        """N uptake + tree N requirement [kg N/(ha and crop cycle)] for the crops with mineral_n_floor = yes in
+        data/tree_n_requirement.csv (decision L82, DC-7), else None. N uptake: nitrogen_uptake_by_crop of the dataset
+        (default: the rule of decision L32, with the N of the tree residues); tree N requirement: decision L81, DC-3
+        (nitratebalance.tree_n_requirement); both at the yield of the dataset, per crop cycle. The manure is not
+        subtracted. Reason: the generic IFA rate of the citrus crops leaves the nitrogen balance of most default
+        citrus datasets negative (WFLDB Guidelines v3.0 section 3.6.1, level 1: the N input covers the N need)."""
+        crop = generators["crop"]
+        if crop not in dataloader.mineral_n_floor_crops():
+            return None
+        tree_n, _ = nitratebalance.tree_n_requirement(crop, generators["yield_main_product_per_crop_cycle"],
+                                                      generators["crop_cycle_per_year"])
+        return generators["nitrogen_uptake_by_crop"] + tree_n
 
     @classmethod
     def without_ifa_rate(cls, generators):

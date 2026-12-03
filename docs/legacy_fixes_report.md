@@ -3960,3 +3960,112 @@ FracLEACH check, NO3-N / (mineral N + available organic N), median of the 1475 d
 SQCB 0.63, balance 0.74; L81 SQCB 0.63, balance 0.54 (annual crops: SQCB 0.60, balance 0.53), the balance lower for
 the same reason, against FracLEACH of IPCC
 2019 Table 11.3, 0.24 (0.01-0.73): both methods leach more than the IPCC default; kept as a limit.
+
+## 67. Nitrate of the nitrogen balance written for 13 perennial crops; citrus floor of the default mineral N (decision L82, 2026-12-03)
+
+Decisions DC-6 to DC-9 of FC (2026-12-03), the re-evaluation of DC-1 (L81) for the perennial crops. Implemented in
+`models/nitratebalance.py` (`written_method`), `defaultGeneration.py` (`MineralNitrogenDefaultGenerator.floor`,
+`without_floor`) and `dataloader.py` (`perennial_nitrate_written_methods`, `mineral_n_floor_crops`); data: two new
+columns of `data/tree_n_requirement.csv`, signed by FC in the pull request.
+
+| | Rule |
+|---|---|
+| DC-6 scope | Balance written (and its NO3-N in EF5) for apple, pear, apricot, peach, almond, the 5 citrus crops, asparagus green and white, sugarcane; SQCB for olive, grape, the 15 crops with a tree term of 0 without a source and flooded rice. Column `nitrate_written_method` (balance or sqcb) |
+| DC-7 citrus floor | Default mineral N = max(default of L33 / L34 / level 1, N uptake + tree N requirement), only for `mineral_n_floor` = yes (5 citrus crops) and only when the provider gives no mineral N; manure not subtracted; warning 'default mineral N raised to the N uptake + tree N requirement (x kg N; decision L82)' |
+| DC-8 asparagus, sugarcane | Balance written: no missing term (residues or whole plant in the N uptake, L28) |
+| DC-9 warnings | Negative-balance warning (DC-4) active for the DC-6 crops; 'tree N requirement not available' silent (none of the 15 crops is written) |
+
+Floor (kg N per ha and crop cycle):
+
+    floor = nitrogen_uptake_by_crop + tree N requirement
+          = yield x N per kg of fruit + 18.6 (L32)  +  per_t_fruit x yield [t] (DC-3)
+
+### Regression cases
+
+| Output (kg/ha) | apple_FR 86f479b | apple_FR L82 |
+|---|---|---|
+| nitrate to groundwater | 157.418 | 172.849 |
+| nitrate to surface water | 17.4909 | 19.2054 |
+| N2O | 2.39456 | 2.46150 |
+
+apple_FR gives the mineral N (80 kg N), so the floor does not apply. Written NO3-N: balance 43.3844 (58.9758 kg N x
+coefficient 0.735631) instead of SQCB 39.512; NO3 192.054 split 0.9 / 0.1 (drained_part 0.1); N2O 2.39456 + (43.3844
+- 39.512) x 0.011 x 44.013 / 28.0134 = 2.46150. NH3 and NOx unchanged. wheat_IT and rice_IN: all outputs unchanged.
+
+### Default datasets (open ground, all inputs default)
+
+| Dataset | Mineral N 86f479b -> L82 (kg N/ha) | Written NO3 86f479b -> L82 (kg/ha) |
+|---|---|---|
+| orange_fresh ES | 45.67 -> 150.09 (= U 53.10 + tree 96.99) | 117.95 (SQCB) -> 126.56 (balance) |
+| mandarin ES | 45.67 -> 149.11 | 119.81 -> 126.00 |
+| lemon ES | 45.67 -> 101.14 | 118.20 -> 136.78 |
+| orange_fresh MX | 116.66, unchanged (floor 107.76) | 172.73 -> 278.36 |
+
+Groups of the 597 perennial default datasets (`scripts/compare_nitrate_methods.py`; groups from
+`data/tree_n_requirement.csv`; SQCB above the surplus: SQCB NO3-N > max(balance, 0)):
+
+| Group | Written | Datasets | Balance / SQCB median | SQCB above the N surplus |
+|---|---|---|---|---|
+| (a) apple, pear, apricot, peach, almond | balance | 129 | 0.51 (0.27-1.03) | 46 |
+| (b) citrus (5 crops) | balance | 130 | 0.40 (0.07-1.09) without the floor -> 0.89 (0.64-1.27) with it | 68 without the floor, 24 with it |
+| (c) olive, grape | SQCB | 44 | 1.20 (0.69-1.47) | 1 |
+| (d) 15 crops with a tree term of 0 without a source | SQCB | 215 | 1.11 (0.67-1.53) | 39 |
+| asparagus (2), sugarcane | balance | 79 | 0.74 (0.44-1.15) | 22 |
+
+Balance written for 338 perennial datasets (a 129, b 130, asparagus and sugarcane 79), SQCB for 259 (c 44, d 215).
+Median written NO3 of the 338: 197.3 kg/ha at 86f479b (SQCB, citrus without the floor) -> 200.8. Zero written nitrate
+in 12 of them: almond IL, apple FI, NZ, RU, UA, pear FI, KE, NZ, RU, UA, sugarcane CO, KE (negative balance; in (a)
+5 with N inputs below the N uptake incl. the tree term, 5 negative after the gaseous losses); 0 in citrus. Annual
+crops unchanged: ratio median 0.76, 57 zeros. The warning 'tree N requirement not available' would fire for 0
+datasets (the 215 rows without a source are all on SQCB).
+
+Per crop (balance / SQCB median; tree N per ha and crop cycle, median):
+
+| Crop | Group | Written | Datasets | Ratio median | Zero balance | Tree N kg N/ha |
+|---|---|---|---|---|---|---|
+| apple | a | balance | 31 | 0.35 | 4 | 79.0 |
+| pear | a | balance | 31 | 0.35 | 5 | 79.0 |
+| apricot | a | balance | 25 | 1.06 | 0 | 17.5 |
+| peach | a | balance | 27 | 0.75 | 0 | 32.9 |
+| almond | a | balance | 15 | 1.27 | 1 | 3.7 |
+| orange_fresh, orange_processing | b | balance | 29 each | 0.87 | 0 | 79.8 |
+| mandarin | b | balance | 22 | 0.79 | 0 | 99.4 |
+| lemon, citruslime | b | balance | 25 each | 1.10 | 0 | 50.0 |
+| asparagus_green, asparagus_white | - | balance | 29 each | 0.71 | 0 | 0 |
+| sugarcane | - | balance | 21 | 1.03 | 2 | 0 |
+| olive | c | SQCB | 13 | 1.33 | 0 | 12.6 |
+| grape | c | SQCB | 31 | 1.01 | 0 | 30.0 |
+
+### Citrus floor (DC-7)
+
+The floor raises 90 of the 130 default citrus datasets, by a median of 56.5 kg N (4.0-210.1); the zero balances of
+the citrus datasets go from 28 to 0. Change of the 90 raised datasets against 86f479b (mineral N of 86f479b, SQCB
+written), median (min to max):
+
+| Output | Change |
+|---|---|
+| NH3 (kg NH3/ha) | +9.19 (+0.46 to +23.83) |
+| N2O (kg N2O/ha) | +0.91 (-0.29 to +6.04) |
+| written NO3 (kg NO3/ha) | -0.49 (-438.12 to +145.37) |
+
+| Crop | Datasets | Raised | Mineral N 86f479b | Mineral N L82 | N2O 86f479b | N2O L82 | NH3 86f479b | NH3 L82 |
+|---|---|---|---|---|---|---|---|---|
+| orange_fresh, orange_processing | 29 each | 21 | 72.0 | 149.5 | 2.301 | 3.457 | 12.26 | 27.04 |
+| mandarin | 22 | 18 | 78.7 | 158.3 | 2.164 | 3.099 | 13.96 | 26.01 |
+| lemon, citruslime | 25 each | 15 | 53.8 | 101.1 | 1.836 | 2.886 | 11.88 | 19.76 |
+
+(medians over the raised datasets of each crop). NH3 and N2O rise with the mineral N (EF of the fertiliser mix and
+EF1); the written NO3 changes in both directions, because the method changes from SQCB to the balance at the same time.
+
+Reason: 16 of the 18 citrus zeros of the balance come from the generic IFA 'Fruits & Treenuts' rate, while the WFLDB
+2017 sheet 2c (L3) gives orange ES 300, mandarin ES 200, lemon ES 230 and lemon TR 473 kg N. The floor follows the
+principle of WFLDB Guidelines v3.0 section 3.6.1 (L1: the N input covers the N need). Not for apple and pear: their
+real L3 doses (IT 50, US 67, CN 30 kg N) are below U + 79.
+
+Rejected: scope (a) only; (a) + (b) + (c); all perennial crops; none. Citrus: the WFLDB L3 doses where they exist (16
+zeros remain); a cap of the tree term at 30 t (only 2 zeros fewer); no correction. Olive and grape: SQCB above the
+balance surplus in only 1 of 44 datasets; the balance 1.20 x SQCB, above the SALCA vineyard default of 30; grape term
+provisional.
+
+Limit: in the citrus datasets raised by the floor the leaching is driven by Mh: with mineral N = N uptake + tree N
+requirement, the N surplus is Mh + available organic N + N_som - the gaseous losses.
