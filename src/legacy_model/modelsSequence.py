@@ -45,7 +45,8 @@ class ModelsSequence(object):
         self.outputMapping.mapFertilizers(self.allInputs)
         self.outputMapping.mapOtherOrganicFertilizers(self.allInputs)
         self.outputMapping.mapCo2Model(Co2Model(self.allInputs).compute())
-        # Decision L77: the N model also computes the nitrate of the nitrogen balance (not written); kept for reports
+        # Decisions L77, L81: the N model computes the nitrate of the nitrogen balance and of SQCB; the balance is written
+        # for the annual crops that are not flooded, SQCB for the perennial crops and flooded rice; both kept for reports
         self.nModel = NModel(self.allInputs)
         self.outputMapping.mapNModel(self.nModel.compute(), self.allInputs)
         # Decision L66: after the manure and other organic fertiliser defaults, whose amounts enter SF_o

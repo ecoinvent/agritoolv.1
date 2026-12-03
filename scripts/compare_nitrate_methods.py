@@ -1,14 +1,20 @@
-"""Compare the nitrate leaching of the SQCB regression (written) with the nitrate of the nitrogen balance x the leaching
-coefficient of Sio et al. (2008) Taula 6 (computed, not written; decision L77), with the soil mineralisation Mh of
-SALCA-NO3 in the balance and without the crop residue N (decision L80).
+"""Compare the nitrate leaching of the SQCB regression with the nitrate of the nitrogen balance x the leaching
+coefficient of Sio et al. (2008) Taula 6 (decision L77), with the soil mineralisation Mh of SALCA-NO3 in the balance and
+without the crop residue N (decision L80). Decision L81: the balance is written for the annual crops that are not
+flooded (DC-1), SQCB for the 30 perennial crops and flooded rice; for the perennial crops the balance has Mh / 1.2 (DC-2)
+and the tree N requirement (DC-3); Mh x corr_LU for all crops (DC-5). Both methods are computed for every dataset.
 
 Sections of the report (Markdown on stdout):
 1. Inputs of the coefficient for the regression cases: drainage-season rain and soil class shares.
-2. Regression cases: SQCB NO3 (ground + surface water) against the balance NO3, with the balance terms.
+2. Regression cases: SQCB NO3 (ground + surface water) against the balance NO3, with the balance terms and the written
+   method.
 3. Default datasets (crop x country of data/default_yield.csv, without GLO and the flooded crops, open ground, all
-   other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences,
-   the same split by temperature factor f_climate = 1 and < 1 and at 0.95; distributions of the inputs of Mh
-   (data/salca_mh_soil_climate.csv), countries with f_climate < 1 and datasets with corr_clay_humus > 1.4.
+   other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences;
+   split by group (annual crops, balance written; perennial crops, SQCB written; flooded rice, not run) with ratio
+   statistics and zeros by cause; split by temperature factor f_climate = 1 and < 1 and at 0.95; distributions of the
+   inputs of Mh (data/salca_mh_soil_climate.csv), countries with f_climate < 1 and datasets with corr_clay_humus > 1.4.
+   The 30 perennial crops: per crop the median ratio, zeros, median tree N requirement and corr_LU, and the datasets
+   whose tree N requirement is 0 without a source (the warning of the written mode, counted here in the check mode).
 4. Moisture check of the N contents of the default N uptake (L28, L41) against the dry mass of the Master Data product
    of the yield (T24, L74): report only.
 
@@ -32,12 +38,13 @@ import dataloader  # noqa: E402
 import regression_support as rs  # noqa: E402
 from models import nitratebalance as nb  # noqa: E402
 from models import ricech4model  # noqa: E402
+from models.atomicmass import N_TO_NO3_FACTOR  # noqa: E402
 from modelsSequence import ModelsSequence  # noqa: E402
 from defaultGeneration import _ifa_n_per_kg_crop_median  # noqa: E402
 from defaultTables import IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY, MINERAL_N_RULE_WITHOUT_IFA_RATE  # noqa: E402
 from defaultTables import N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP  # noqa: E402
 
-SQCB_KEYS = ("m_N_nitrate_to_groundwater", "m_N_nitrate_to_surfacewater")
+GROUPS = (("annual", "annual crops, balance written"), ("perennial", "perennial crops, SQCB written"))
 INPUT_TERMS = ("mineral_n", "available_organic_n", "n_som", "irrigation_water_n", "soil_mineralisation_n")
 LOSS_TERMS = ("nh3_n", "nox_n", "direct_n2o_n")
 MINERAL_N_SOURCES = {
@@ -46,8 +53,9 @@ MINERAL_N_SOURCES = {
     "ifa_crop_median": "median IFA rate per kg of yield of the crop x yield (L57)",
     "zero": "0, no IFA rate and no rule (L55)",
 }
+UPTAKE_TERMS = ("n_uptake", "tree_n_requirement_n")
 TERMS = ("mineral_n", "available_organic_n", "n_som", "irrigation_water_n", "soil_mineralisation_n", "n_uptake",
-         "nh3_n", "nox_n", "direct_n2o_n", "balance")
+         "tree_n_requirement_n", "nh3_n", "nox_n", "direct_n2o_n", "balance")
 MH_TABLE = "salca_mh_soil_climate.csv"
 MH_COLUMNS = ("humus_pct", "clay_pct", "corr_clay_humus", "corr_dens", "mean_annual_temperature_c", "f_climate",
               "mh_kg_n_ha_yr")
@@ -57,7 +65,7 @@ MOISTURE_TOLERANCE = 0.02  # kg dry mass per kg: difference reported as "differs
 
 
 def run(inputs):
-    """(SQCB NO3 [kg], NModel.last_balance_nitrate) of one dataset, without the Master Data seed lookup."""
+    """(SQCB NO3 [kg], NModel.last_balance_nitrate, NModel) of one dataset, without the Master Data seed lookup."""
     original = config.master_data_path
     config.master_data_path = lambda: None
     try:
@@ -68,8 +76,8 @@ def run(inputs):
     finally:
         config.master_data_path = original
     model = sequence.nModel
-    result = model.compute()  # same inputs: recompute to read the SQCB nitrate of the model itself
-    return sum(result[k] for k in SQCB_KEYS), model.last_balance_nitrate, model
+    sqcb = model.last_sqcb_nitrate
+    return sqcb["nitrate_to_groundwater"] + sqcb["nitrate_to_surfacewater"], model.last_balance_nitrate, model
 
 
 def fmt(value, digits=2):
@@ -104,7 +112,8 @@ def section_cases(cases):
     print("## 2. Regression cases\n")
     print("| term (kg N) | " + " | ".join(cases) + " |")
     print("|---|" + "---|" * len(cases))
-    for term in TERMS + ("coefficient", "no3_as_n"):
+    print("| written method (L81) | %s |" % " | ".join(m.last_written_method for _, m, _, _ in cases.values()))
+    for term in TERMS + ("corr_lu", "coefficient", "no3_as_n"):
         values = [cases[c][2][term] if cases[c][2] else None for c in cases]
         print("| %s | %s |" % (term, " | ".join(fmt(v, 4) for v in values)))
     print("| crop_residue_n (not in the balance, L80) | %s |" % " | ".join(
@@ -128,12 +137,17 @@ def mineral_n_source(crop, country):
     return "zero"
 
 
+def uptake(r):
+    """N uptake of the balance: crop N uptake + tree N requirement (L81) [kg N]."""
+    return -sum(r[t] for t in UPTAKE_TERMS)
+
+
 def zero_cause(r):
     """Why the balance nitrate of a dataset is zero."""
     if r["balance"] < 0.0:
         inputs = sum(r[t] for t in INPUT_TERMS)
-        if inputs < -r["n_uptake"]:
-            return "balance < 0: N inputs below the N uptake"
+        if inputs < uptake(r):
+            return "balance < 0: N inputs below the N uptake (incl. tree N requirement)"
         return "balance < 0: N inputs above the N uptake, negative after the gaseous losses"
     if r["coefficient"] == 0.0 and r["drainage_rain_mm"] == 0.0:
         return "coefficient 0 (drainage-season rain 0: no month with precipitation above PET)"
@@ -163,17 +177,27 @@ def default_datasets():
     out = []
     for crop, country in pairs:
         try:
-            sqcb, balance, _ = run({"crop": crop, "country": country, "cultivation_type": "open_ground"})
+            sqcb, balance, model = run({"crop": crop, "country": country, "cultivation_type": "open_ground"})
         except Exception as error:  # report, do not stop the comparison
             out.append({"crop": crop, "country": country, "error": "%s: %s" % (type(error).__name__, error)})
             continue
         new = balance["nitrate_to_groundwater"] + balance["nitrate_to_surfacewater"]
-        out.append(dict({"crop": crop, "country": country, "sqcb_no3": sqcb, "balance_no3": new,
+        out.append(dict({"crop": crop, "country": country,
+                         "group": "perennial" if nb.is_perennial(crop) else "annual",
+                         "written_method": model.last_written_method, "sqcb_no3": sqcb, "balance_no3": new,
                          "ratio": new / sqcb if sqcb > 0 else None,
                          "mineral_n_source": mineral_n_source(crop, country)},
-                        **{k: balance[k] for k in TERMS + ("drainage_rain_mm", "coefficient")},
+                        **{k: balance[k] for k in TERMS + ("corr_lu", "tree_n_requirement_missing",
+                                                           "drainage_rain_mm", "coefficient")},
                         **mh_row(crop, country)))
     return out
+
+
+def flooded_datasets():
+    """Number of default datasets of the flooded crops (rice): SQCB written, no balance (not run)."""
+    countries = {r["country"] for r in dataloader.rows("faostat_country_mapping.csv")} - {"GLO"}
+    return len({(r["crop"], r["country"]) for r in dataloader.rows("default_yield.csv")
+                if r["country"] in countries and ricech4model.is_flooded(r["crop"])})
 
 
 def summary(ok, label):
@@ -190,6 +214,73 @@ def summary(ok, label):
                                                              sum(1 for r in ok if r["sqcb_no3"] == 0.0)))
     print("  - median kg NO3/ha: balance %.1f, SQCB %.1f" % (statistics.median(r["balance_no3"] for r in ok),
                                                           statistics.median(r["sqcb_no3"] for r in ok)))
+
+
+def zero_causes(ok):
+    """Table of the zero balance nitrate by cause."""
+    zero = [r for r in ok if r["balance_no3"] == 0.0]
+    if not zero:
+        return
+    print("\n| cause | datasets | median N inputs | median N uptake (incl. tree term) | median gaseous losses | "
+          "median balance |")
+    print("|---|---|---|---|---|---|")
+    causes = {}
+    for r in zero:
+        causes.setdefault(zero_cause(r), []).append(r)
+    for cause, rows in sorted(causes.items(), key=lambda x: -len(x[1])):
+        print("| %s | %d | %.1f | %.1f | %.1f | %.1f |" % (
+            cause, len(rows), statistics.median(sum(r[t] for t in INPUT_TERMS) for r in rows),
+            statistics.median(uptake(r) for r in rows),
+            statistics.median(-sum(r[t] for t in LOSS_TERMS) for r in rows),
+            statistics.median(r["balance"] for r in rows)))
+
+
+def section_groups(ok):
+    """Split of the default datasets by written method (L81, DC-1)."""
+    print("\nSplit by group (decision L81):\n")
+    for key, label in GROUPS:
+        rows = [r for r in ok if r["group"] == key]
+        summary(rows, label)
+        zero_causes(rows)
+        print()
+    print("- flooded rice, SQCB written, no balance: %d datasets (not run)" % flooded_datasets())
+
+
+def ratio_at_corr_lu_one(r):
+    """Balance NO3 / SQCB NO3 of a dataset with corr_LU = 1 (Mh without the livestock-unit correction, DC-5), for the
+    comparison with the expected values of the brief of FC (2026-12-03), computed at corr_LU = 1."""
+    if r["sqcb_no3"] <= 0.0:
+        return None
+    mh = r["soil_mineralisation_n"]
+    balance = r["balance"] + mh / r["corr_lu"] - mh
+    return max(balance, 0.0) * r["coefficient"] * N_TO_NO3_FACTOR / r["sqcb_no3"]
+
+
+def section_perennials(ok):
+    """The 30 perennial crops: balance (check, L81) against SQCB (written) per crop."""
+    rows = [r for r in ok if r["group"] == "perennial"]
+    if not rows:
+        return
+    print("\n### Perennial crops (balance computed as a check, SQCB written; L81)\n")
+    print("Tree N requirement per ha and crop cycle (data/tree_n_requirement.csv) and corr_LU of the default datasets.\n")
+    print("| crop | datasets | ratio median | ratio median at corr_LU = 1 | zero balance | median tree N kg N/ha | "
+          "median corr_LU | median Mh kg N/ha | tree term without source |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    for crop in sorted({r["crop"] for r in rows}):
+        sub = [r for r in rows if r["crop"] == crop]
+        ratios = [r["ratio"] for r in sub if r["ratio"] is not None]
+        ratios_one = [x for x in (ratio_at_corr_lu_one(r) for r in sub) if x is not None]
+        print("| %s | %d | %s | %s | %d | %.1f | %.3f | %.1f | %s |" % (
+            crop, len(sub), fmt(statistics.median(ratios)) if ratios else "-",
+            fmt(statistics.median(ratios_one)) if ratios_one else "-",
+            sum(1 for r in sub if r["balance_no3"] == 0.0),
+            statistics.median(-r["tree_n_requirement_n"] for r in sub),
+            statistics.median(r["corr_lu"] for r in sub),
+            statistics.median(r["soil_mineralisation_n"] for r in sub),
+            "%d (warning when written)" % len(sub) if sub[0]["tree_n_requirement_missing"] else "-"))
+    missing = sum(1 for r in rows if r["tree_n_requirement_missing"])
+    print("\n- datasets whose tree N requirement is 0 without a source (warning in the written mode): %d of %d"
+          % (missing, len(rows)))
 
 
 def section_mh(ok):
@@ -249,6 +340,7 @@ def section_defaults(rows, top):
         print("| %s | %s | %.1f | %.1f | %+.1f | %.1f | %.0f | %.3f |" % (
             r["crop"], r["country"], r["sqcb_no3"], r["balance_no3"], r["balance_no3"] - r["sqcb_no3"],
             r["balance"], r["drainage_rain_mm"], r["coefficient"]))
+    section_groups(ok)
     print("\nSplit by the temperature factor of Mh:\n")
     summary([r for r in ok if r["f_climate"] >= 1.0], "f_climate = 1")
     summary([r for r in ok if r["f_climate"] < 1.0], "f_climate < 1")
@@ -256,6 +348,7 @@ def section_defaults(rows, top):
     summary([r for r in ok if r["f_climate"] < F_MATERIAL], "f_climate < %.2f" % F_MATERIAL)
     section_mh(ok)
     section_zero(ok)
+    section_perennials(ok)
     if errors:
         print("\nDatasets that could not be run:\n")
         for r in errors:
@@ -270,17 +363,7 @@ def section_zero(ok):
         return
     print("\n### Datasets with zero balance nitrate (%d of %d)\n" % (len(zero), len(ok)))
     print("All the datasets run with default N inputs (mineral N, manure, N uptake, soil mineralisation Mh).\n")
-    print("| cause | datasets | median N inputs | median N uptake | median gaseous losses | median balance |")
-    print("|---|---|---|---|---|---|")
-    causes = {}
-    for r in zero:
-        causes.setdefault(zero_cause(r), []).append(r)
-    for cause, rows in sorted(causes.items(), key=lambda x: -len(x[1])):
-        print("| %s | %d | %.1f | %.1f | %.1f | %.1f |" % (
-            cause, len(rows), statistics.median(sum(r[t] for t in INPUT_TERMS) for r in rows),
-            statistics.median(-r["n_uptake"] for r in rows),
-            statistics.median(-sum(r[t] for t in LOSS_TERMS) for r in rows),
-            statistics.median(r["balance"] for r in rows)))
+    zero_causes(ok)
     print("\nOrigin of the default mineral N (all datasets):\n")
     print("| mineral N | datasets | zero balance nitrate | share zero |")
     print("|---|---|---|---|")
@@ -342,15 +425,15 @@ def main(argv=None):
         inputs = rs.load_inputs(name)
         sqcb, balance, model = run(dict(inputs))
         cases[name] = (inputs, model, balance, sqcb)
-    print("# Nitrate leaching: SQCB regression against the nitrogen balance (decisions L77, L80)\n")
+    print("# Nitrate leaching: SQCB regression against the nitrogen balance (decisions L77, L80, L81)\n")
     section_inputs({k: v[:3] for k, v in cases.items()})
     section_cases(cases)
     rows = default_datasets()
     section_defaults(rows, args.top)
     section_moisture()
     if args.csv:
-        columns = ["crop", "country", "sqcb_no3", "balance_no3", "ratio", "mineral_n_source", "drainage_rain_mm",
-                   "coefficient"] \
+        columns = ["crop", "country", "group", "written_method", "sqcb_no3", "balance_no3", "ratio",
+                   "mineral_n_source", "drainage_rain_mm", "coefficient", "corr_lu", "tree_n_requirement_missing"] \
             + list(TERMS) + list(MH_COLUMNS) + ["error"]
         with open(args.csv, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=columns, lineterminator="\n")

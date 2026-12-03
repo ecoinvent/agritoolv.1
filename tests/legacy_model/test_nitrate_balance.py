@@ -158,13 +158,19 @@ def _sequence(name, **overrides):
 # Decision L80: crop residue N removed (wheat_IT 63.8584, apple_FR 0); soil mineralisation Mh = Mh_yr of
 # salca_mh_soil_climate.csv x t: wheat_IT 118.02 x 0.791667 = 93.4325, apple_FR 121.43 x 1. Balance L77 without the
 # residues + Mh: wheat_IT 58.1194 - 63.8584 + 93.4325 = 87.6935, apple_FR 44.5575 + 121.43 = 165.9875.
+# Decision L81: Mh x corr_LU (DC-5), corr_LU = 1 + 0.1 x (manure N per year / 110 - 1): wheat_IT 46.0 x 1.26316 =
+# 58.105 kg N/yr -> 0.95282, apple_FR 25.5 -> 0.92318; perennial crops Mh / 1.2 (DC-2); tree N requirement (DC-3),
+# apple 79.0 kg N/(ha yr). wheat_IT 118.02 x 0.95282 x 0.791667 = 89.0246, balance 83.2857; apple_FR 121.43 x 0.92318
+# / 1.2 = 93.4183, balance 165.9875 - 121.43 + 93.4183 - 79.0 = 58.9758.
 BALANCE_TERMS = {
     "wheat_IT": {"mineral_n": 150.0, "available_organic_n": 31.5, "n_som": 0.0, "irrigation_water_n": 0.0,
-                 "soil_mineralisation_n": 93.4325, "n_uptake": -154.8083, "nh3_n": -29.1858, "nox_n": -2.0308,
-                 "direct_n2o_n": -1.2140, "balance": 87.6935},
+                 "soil_mineralisation_n": 89.0246, "n_uptake": -154.8083, "tree_n_requirement_n": 0.0,
+                 "nh3_n": -29.1858, "nox_n": -2.0308, "direct_n2o_n": -1.2140, "balance": 83.2857,
+                 "corr_lu": 0.95282},
     "apple_FR": {"mineral_n": 80.0, "available_organic_n": 9.55, "n_som": 0.0, "irrigation_water_n": 0.0,
-                 "soil_mineralisation_n": 121.43, "n_uptake": -36.1, "nh3_n": -6.4991, "nox_n": -1.3757,
-                 "direct_n2o_n": -1.0177, "balance": 165.9875},
+                 "soil_mineralisation_n": 93.4183, "n_uptake": -36.1, "tree_n_requirement_n": -79.0,
+                 "nh3_n": -6.4991, "nox_n": -1.3757, "direct_n2o_n": -1.0177, "balance": 58.9758,
+                 "corr_lu": 0.92318},
 }
 
 
@@ -190,8 +196,8 @@ def test_nitrate_with_coefficient_one_half(monkeypatch):
     monkeypatch.setattr(nb, "weighted_leached_fraction", lambda shares, rain: 0.5)
     sequence, _ = _sequence("wheat_IT")
     result = sequence.nModel.last_balance_nitrate
-    # 87.6935 x 0.5 x 62.0049 / 14.0067 (L80; before L80: 58.1194 -> 128.693)
-    assert result["nitrate_to_groundwater"] + result["nitrate_to_surfacewater"] == pytest.approx(194.10, rel=NO3_REL)
+    # 83.2857 x 0.5 x 62.0049 / 14.0067 (L81; L80: 87.6935 -> 194.10; before L80: 58.1194 -> 128.693)
+    assert result["nitrate_to_groundwater"] + result["nitrate_to_surfacewater"] == pytest.approx(184.34, rel=NO3_REL)
 
 
 # --- 8. negative balance, flooded rice --------------------------------------------------------------------------

@@ -274,3 +274,20 @@ def fertiliser_nutrient_content(master_data_path, model_variable):
     if row["basis_product"]:
         content /= props[(row["basis_product"], prop)]
     return content
+
+
+TREE_N_REQUIREMENT_TABLE = "tree_n_requirement.csv"
+TREE_N_REQUIREMENT_BASES = ("per_ha", "per_t_fruit")
+
+
+@lru_cache(maxsize=None)
+def tree_n_requirements():
+    """{crop: (basis, value, no_source_warning)} of ``tree_n_requirement.csv`` (decision L81, DC-3): annual N
+    requirement of the non-fruit organs of the 30 perennial crops, basis per_ha [kg N/(ha yr)] or per_t_fruit
+    [kg N/t fresh fruit]; no_source_warning True for the rows with 0 and no source."""
+    out = {}
+    for row in rows(TREE_N_REQUIREMENT_TABLE):
+        if row["basis"] not in TREE_N_REQUIREMENT_BASES:
+            raise ValueError("Unknown basis %r of %s in %s" % (row["basis"], row["crop"], TREE_N_REQUIREMENT_TABLE))
+        out[row["crop"]] = (row["basis"], float(row["tree_n_requirement"]), row["no_source_warning"] == "yes")
+    return out

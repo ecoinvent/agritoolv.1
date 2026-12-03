@@ -1,0 +1,202 @@
+"""Decision L81: nitrate of the nitrogen balance written for the annual crops (DC-1), Mh / 1.2 (DC-2) and the tree N
+requirement (DC-3) for the perennial crops, zeros with a warning (DC-4), livestock-unit correction of Mh (DC-5).
+
+Expected values computed independently from the brief of FC (2026-12-03). The brief rounded the leaching coefficient of
+wheat_IT to 0.5238 (NO3-N 43.6250, NO3 193.12, 135.18 / 57.94 / 3.4830); the exact coefficient 0.523756 gives NO3-N 43.6214,
+NO3 193.10 and the values confirmed by FC: 135.172 / 57.931 / 3.48295.
+"""
+import csv
+import warnings
+
+import pytest
+
+import dataloader
+import regression_support as rs
+from models import nitratebalance as nb
+from models import soilmineralisation as sm
+from models.atomicmass import N_TO_NO3_FACTOR
+from test_nitrate_balance import BALANCE_TERMS, _model, _sequence
+
+REL = 1e-3
+
+
+# --- DC-1: written method -----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("crop, regime, expected", [
+    ("wheat", None, "balance"), ("maizegrain", None, "balance"), ("potato", None, "balance"),
+    ("apple", None, "sqcb"), ("orange_fresh", None, "sqcb"), ("grape", None, "sqcb"), ("sugarcane", None, "sqcb"),
+    ("asparagus_green", None, "sqcb"),
+    ("rice", None, "sqcb"), ("rice", "N/A", "sqcb"), ("rice", "continuously_flooded", "sqcb"),
+    ("rice", "multiple_drainage", "sqcb"), ("rice", "upland", "balance")])
+def test_written_method(crop, regime, expected):
+    assert nb.written_method(crop, regime) == expected
+
+
+def test_written_method_follows_crop_types():
+    for crop, row in dataloader.table("crop_types.csv", numeric=False).items():
+        if row["flooded"] == "yes":
+            continue
+        expected = "sqcb" if row["planting_amortised_over_lifetime"] == "yes" else "balance"
+        assert nb.written_method(crop, None) == expected, crop
+
+
+# --- DC-5: livestock units ----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("manure_n_per_year, expected", [
+    (0.0, 0.90), (110.0, 1.00), (220.0, 1.10), (440.0, 1.30), (46.0 * 1.26316, 0.95282), (25.5, 0.92318)])
+def test_corr_lu(manure_n_per_year, expected):
+    assert sm.corr_lu(manure_n_per_year) == pytest.approx(expected, abs=1e-5)
+
+
+def test_livestock_units_of_wheat_it():
+    assert sm.livestock_units(46.0 * 1.26316) == pytest.approx(0.52823, abs=1e-5)
+
+
+def test_corr_lu_uses_the_manure_n_of_the_year_only():
+    # nitrogen_from_all_manure x crop_cycle_per_year; other organic fertilisers are not livestock manure
+    base = dict(soil_mineralisation_n=100.0, crop_cycle_per_year=2.0)
+    model = _model(nitrogen_from_all_manure=55.0, **base)
+    model.compute()
+    assert model.last_balance_nitrate["corr_lu"] == pytest.approx(1.0)
+    assert model.last_balance_nitrate["soil_mineralisation_n"] == pytest.approx(50.0)
+    model = _model(nitrogen_from_other_orga_fert=110.0, **base)
+    model.compute()
+    assert model.last_balance_nitrate["corr_lu"] == pytest.approx(0.90)
+
+
+# --- DC-2: perennial Mh -------------------------------------------------------------------------------------------
+
+def test_perennial_mineralisation_is_divided_by_1_2():
+    assert sm.perennial_divisor() == pytest.approx(1.2)
+    annual = _model(soil_mineralisation_n=120.0, nitrogen_from_all_manure=110.0)
+    perennial = _model(crop="apple", soil_mineralisation_n=120.0, nitrogen_from_all_manure=110.0)
+    annual.compute()
+    perennial.compute()
+    assert annual.last_balance_nitrate["soil_mineralisation_n"] == pytest.approx(120.0)
+    assert perennial.last_balance_nitrate["soil_mineralisation_n"] == pytest.approx(100.0)
+
+
+# --- DC-3: tree N requirement -------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("crop, yield_kg, cycles, expected, no_source", [
+    ("apple", 35000.0, 1.0, 79.0, False),
+    ("pear", 20000.0, 1.0, 79.0, False),
+    ("orange_fresh", 30000.0, 1.0, 138.6, False),
+    ("mandarin", 30000.0, 1.0, 156.6, False),
+    ("olive", 2600.0, 1.0, 13.26, False),
+    ("grape", 8000.0, 1.0, 30.0, False),
+    ("grape", 8000.0, 2.0, 15.0, False),         # per_ha x t, t = 1 / crop_cycle_per_year
+    ("wheat", 8000.0, 1.0, 0.0, False),
+    ("banana", 30000.0, 1.0, 0.0, True),
+    ("raspberry", 8000.0, 1.0, 0.0, True),
+    ("asparagus_green", 5000.0, 1.0, 0.0, False),
+    ("sugarcane", 70000.0, 1.0, 0.0, False)])
+def test_tree_n_requirement(crop, yield_kg, cycles, expected, no_source):
+    assert nb.tree_n_requirement(crop, yield_kg, cycles) == (pytest.approx(expected), no_source)
+
+
+def test_tree_table_covers_the_perennial_crops_and_is_signed():
+    perennials = {c for c, r in dataloader.table("crop_types.csv", numeric=False).items()
+                  if r["planting_amortised_over_lifetime"] == "yes"}
+    rows = dataloader.rows("tree_n_requirement.csv")
+    assert {r["crop"] for r in rows} == perennials and len(rows) == 30
+    for row in rows:
+        assert row["status"] == "signed" and row["reviewed_by"] == "FC", row["crop"]
+        if float(row["tree_n_requirement"]) > 0.0:
+            assert row["source"] and row["no_source_warning"] == "no", row["crop"]
+        else:
+            assert not row["source"], row["crop"]
+    warned = {r["crop"] for r in rows if r["no_source_warning"] == "yes"}
+    assert warned == {"banana", "cashew", "cocoa", "coconut", "coffee_arabica", "coffee_robusta", "mango", "palmtree",
+                      "pineapple", "pomegranate", "tea", "mulberry", "blueberry", "raspberry", "cranberry"}
+
+
+def test_tree_term_is_in_the_balance_only():
+    model = _model(crop="apple", nitrogen_from_mineral_fert=200.0, nitrogen_uptake_by_crop=20.0)
+    model.compute()
+    assert model.nitrogen_uptake_by_crop == 20.0
+    assert model.last_balance_nitrate["n_uptake"] == -20.0
+    assert model.last_balance_nitrate["tree_n_requirement_n"] == pytest.approx(-79.0)
+
+
+def test_missing_tree_term_warns_only_when_the_balance_is_written(monkeypatch):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = _model(crop="banana", nitrogen_from_mineral_fert=300.0)
+        model.compute()
+    assert model.last_written_method == "sqcb"
+    assert model.last_balance_nitrate["tree_n_requirement_missing"] is True
+    assert not [w for w in caught if "tree N requirement" in str(w.message)]
+    monkeypatch.setattr(nb, "written_method", lambda crop, regime: "balance")
+    with pytest.warns(UserWarning, match="tree N requirement not available for banana: 0 in the nitrogen balance"):
+        _model(crop="banana", nitrogen_from_mineral_fert=300.0).compute()
+
+
+# --- DC-4: negative balance ---------------------------------------------------------------------------------------
+
+NEGATIVE = dict(nitrogen_from_mineral_fert=50.0, nitrogen_uptake_by_crop=150.0, drainage_season_precipitation=400.0)
+
+
+def test_negative_balance_warns_for_an_annual_crop():
+    # 50 - 150 - NOx-N 50 x 0.012174 - direct N2O-N 50 x 0.016 (EF1 wet) = -101.4
+    with pytest.warns(UserWarning, match=r"nitrogen balance is negative \(-101\.4 kg N\), nitrate leaching 0"):
+        model = _model(**NEGATIVE)
+        result = model.compute()
+    assert model.last_balance_nitrate["balance"] < 0.0
+    assert result["m_N_nitrate_to_groundwater"] == 0.0 and result["m_N_nitrate_to_surfacewater"] == 0.0
+
+
+def test_negative_balance_does_not_warn_for_a_perennial_crop():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = _model(crop="apple", **NEGATIVE)
+        model.compute()
+    assert model.last_balance_nitrate["balance"] < 0.0
+    assert not [w for w in caught if "balance is negative" in str(w.message)]
+
+
+# --- written outputs of the regression cases ----------------------------------------------------------------------
+
+def test_wheat_it_writes_the_balance():
+    sequence, output = _sequence("wheat_IT")
+    model = sequence.nModel
+    assert model.last_written_method == "balance"
+    result = model.last_balance_nitrate
+    assert result["soil_mineralisation_n"] == pytest.approx(118.02 * 0.95282 * 0.791667, rel=REL)  # 89.0246
+    assert result["balance"] == pytest.approx(83.2857, rel=REL)
+    assert result["no3_as_n"] == pytest.approx(43.6214, rel=REL)
+    assert output["nitrate_to_groundwater"] == pytest.approx(135.172, rel=REL)
+    assert output["nitrate_to_surfacewater"] == pytest.approx(57.931, rel=REL)
+    # 3.2364 + (43.6214 - 29.3579) x 0.011 x 44.013 / 28.0134
+    assert output["N2o_air"] == pytest.approx(3.48295, rel=REL)
+    expected = rs.load_expected("wheat_IT")
+    assert output["Nox_as_n2o_air"] == pytest.approx(expected["Nox_as_n2o_air"])
+    # SQCB stays computed
+    assert model.last_sqcb_nitrate["no3_as_n"] == pytest.approx(29.3579, rel=REL)
+    assert (model.last_sqcb_nitrate["nitrate_to_groundwater"]
+            == pytest.approx(90.9731, rel=REL))
+
+
+def test_apple_fr_writes_sqcb_and_checks_the_balance():
+    sequence, output = _sequence("apple_FR")
+    model = sequence.nModel
+    assert model.last_written_method == "sqcb"
+    assert output["nitrate_to_groundwater"] == pytest.approx(157.4178, rel=REL)
+    assert output["nitrate_to_surfacewater"] == pytest.approx(17.4909, rel=REL)
+    assert output["N2o_air"] == pytest.approx(2.3946, rel=REL)
+    result = model.last_balance_nitrate
+    for term, expected in BALANCE_TERMS["apple_FR"].items():
+        assert result[term] == pytest.approx(expected, abs=1e-4), term
+    assert result["no3_as_n"] == pytest.approx(43.3826, rel=REL)
+    nitrate = result["nitrate_to_groundwater"] + result["nitrate_to_surfacewater"]
+    assert nitrate == pytest.approx(192.05, rel=REL)
+    assert nitrate == pytest.approx(result["no3_as_n"] * N_TO_NO3_FACTOR)
+
+
+def test_rice_in_is_unchanged():
+    sequence, output = _sequence("rice_IN")
+    assert sequence.nModel.last_written_method == "sqcb"
+    assert sequence.nModel.last_balance_nitrate is None
+    assert output["nitrate_to_groundwater"] == pytest.approx(161.81, rel=REL)
+    assert output["nitrate_to_surfacewater"] == 0.0
+    assert output["N2o_air"] == pytest.approx(2.6373, rel=REL)
