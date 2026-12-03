@@ -291,3 +291,33 @@ def tree_n_requirements():
             raise ValueError("Unknown basis %r of %s in %s" % (row["basis"], row["crop"], TREE_N_REQUIREMENT_TABLE))
         out[row["crop"]] = (row["basis"], float(row["tree_n_requirement"]), row["no_source_warning"] == "yes")
     return out
+
+
+PERENNIAL_NITRATE_METHODS = ("balance", "sqcb")
+
+
+@lru_cache(maxsize=None)
+def perennial_nitrate_written_methods():
+    """{crop: "balance" or "sqcb"} of column nitrate_written_method of ``tree_n_requirement.csv`` (decision L82,
+    DC-6): the nitrate written in the dataset of each perennial crop."""
+    out = {}
+    for row in rows(TREE_N_REQUIREMENT_TABLE):
+        if row["nitrate_written_method"] not in PERENNIAL_NITRATE_METHODS:
+            raise ValueError("Unknown nitrate_written_method %r of %s in %s"
+                             % (row["nitrate_written_method"], row["crop"], TREE_N_REQUIREMENT_TABLE))
+        out[row["crop"]] = row["nitrate_written_method"]
+    return out
+
+
+@lru_cache(maxsize=None)
+def mineral_n_floor_crops():
+    """Crops with mineral_n_floor = yes in ``tree_n_requirement.csv`` (decision L82, DC-7): their default mineral N is
+    at least the N uptake + the tree N requirement."""
+    out = set()
+    for row in rows(TREE_N_REQUIREMENT_TABLE):
+        if row["mineral_n_floor"] not in ("yes", "no"):
+            raise ValueError("mineral_n_floor of %s in %s must be yes or no, got %r"
+                             % (row["crop"], TREE_N_REQUIREMENT_TABLE, row["mineral_n_floor"]))
+        if row["mineral_n_floor"] == "yes":
+            out.add(row["crop"])
+    return frozenset(out)
