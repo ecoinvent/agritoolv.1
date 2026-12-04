@@ -598,11 +598,13 @@ def _level2(generators, nutrient, need, manure):
 @lru_cache(maxsize=None)
 def _ifa_n_per_kg_crop_median(crop):
     """Median over the countries where IFA gives an N rate for the crop of the rate / default yield, kg N per kg of
-    main product (decision L57); None without such a country."""
+    main product (decision L57); None without such a country. Decision L84: the countries whose default yield is a
+    protected-cultivation yield (yield_basis = protected) are left out: a field IFA rate over a greenhouse yield is not
+    a field reference."""
     ratios = []
     for country, rates in IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY.get(crop, {}).items():
-        reference_yield = default_yield(crop, country)[0]
-        if rates.get("n") is not None and reference_yield:
+        reference_yield, basis = default_yield(crop, country)
+        if rates.get("n") is not None and reference_yield and basis != "protected":
             ratios.append(rates["n"] / reference_yield)
     return statistics.median(ratios) if ratios else None
 

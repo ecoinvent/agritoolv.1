@@ -7,11 +7,13 @@
   yield (error); greenhouse datasets keep the FAOSTAT yield; an open-ground dataset with its own yield has the
   dataset yield as the level 2 reference, so its default mineral N is the IFA rate.
 - Cotton: N in the dry matter of Ludemann et al. 2023 (3.34 %) x dry mass of seed-cotton (0.923) + IPCC residues.
+- L57 median (ifa_crop_median) without the countries whose default yield is protected (FC 2026-12-04).
 - Sweet corn: where its IFA match is not exact, IFA N rate at most the median N per kg of default yield over the
   countries with an exact match (TH only) x the default yield (column ifa_n_cap of n_uptake_crop_parameters.csv).
 
 Expected values of the brief of FC (2026-12-04), open ground, all other inputs default, at the default yield.
 """
+import statistics
 import warnings
 
 import pytest
@@ -19,7 +21,7 @@ import pytest
 import config
 import dataloader
 from defaultGeneration import DefaultValuesWrapper, DEFAULTS_VALUES_GENERATORS, \
-    MineralNitrogenDefaultGenerator as MN, _ifa_rate, _ifa_n_per_kg_exact_median
+    MineralNitrogenDefaultGenerator as MN, _ifa_rate, _ifa_n_per_kg_exact_median, _ifa_n_per_kg_crop_median
 from defaultMatrixYieldPerCropCycle import YIELD_BASIS_PER_CROP_PER_COUNTRY, default_yield, is_protected
 from defaultTables import IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY as IFA, \
     IFA_MATCH_LEVEL_PER_CROP_PER_COUNTRY as IFA_LEVEL, N_UPTAKE_PER_KG_MAIN_PRODUCT_OTHER_CROPS, IFA_N_CAP_PER_CROP
@@ -171,6 +173,26 @@ def test_open_ground_with_the_providers_yield_gets_the_ifa_rate(crop, country):
             for nutrient, field in (("p2o5", "p2O5_from_mineral_fert"), ("k2o", "k2O_from_mineral_fert")):
                 if IFA[crop][country][nutrient] is not None and field in DEFAULTS_VALUES_GENERATORS:
                     assert defaults[field] == pytest.approx(IFA[crop][country][nutrient]), field
+
+
+@pytest.mark.parametrize("crop, n_before, n_after, median_before, median_after, au_before, au_after", [
+    ("bellpepper", 38, 32, 0.0055134, 0.0066983, 121.6405, 147.7833),
+    ("chilli", 38, 32, 0.0055134, 0.0066983, 121.6405, 147.7833),
+    ("eggplant", 38, 36, 0.0041696, 0.0041949, 90.7749, 91.3274)])
+def test_l57_median_without_protected_yields(crop, n_before, n_after, median_before, median_after, au_before,
+                                             au_after):
+    # countries with an IFA N rate; the yield falls back to GLO where the country has no row (as since L57)
+    ratios = [(rates["n"] / default_yield(crop, c)[0], default_yield(crop, c)[1])
+              for c, rates in IFA[crop].items() if rates["n"] is not None and default_yield(crop, c)[0]]
+    assert len(ratios) == n_before
+    assert statistics.median(r for r, _ in ratios) == pytest.approx(median_before, abs=1e-7)
+    assert len([r for r, basis in ratios if basis != "protected"]) == n_after
+    assert _ifa_n_per_kg_crop_median(crop) == pytest.approx(median_after, abs=1e-7)
+    # AU: no IFA rate, mineral N = median x default yield (L57); before: au_before
+    assert IFA[crop].get("AU") is None
+    defaults = _defaults(crop=crop, country="AU")
+    assert defaults["nitrogen_from_mineral_fert"] == pytest.approx(au_after, abs=ABS)
+    assert au_before == pytest.approx(median_before * defaults["yield_main_product_per_crop_cycle"], abs=0.01)
 
 
 # --- sweet corn cap

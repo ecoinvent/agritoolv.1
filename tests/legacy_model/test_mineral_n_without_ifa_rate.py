@@ -22,11 +22,11 @@ def _defaults(**inputs):
 
 
 def _crop_median(crop):
-    # over the FAOSTAT default yields, the protected-cultivation yields of L84 included
+    # over the FAOSTAT default yields (GLO when the country has none), without the protected-cultivation yields (L84)
     ratios = []
     for country, rates in IFA[crop].items():
-        faostat_yield = default_yield(crop, country)[0]
-        if rates["n"] is not None and faostat_yield:
+        faostat_yield, basis = default_yield(crop, country)
+        if rates["n"] is not None and faostat_yield and basis != "protected":
             ratios.append(rates["n"] / faostat_yield)
     return statistics.median(ratios)
 

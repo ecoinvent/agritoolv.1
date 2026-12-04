@@ -4223,9 +4223,8 @@ eggplant NL 506 t/ha).
 - Greenhouse soil (and every other greenhouse type): the FAOSTAT yield stays the default.
 - Open ground with the provider's yield: the level 2 reference yield (decisions L33, L34) is the yield of the dataset
   (`_level2_reference_yield`), so the default mineral N, P2O5 and K2O are the IFA rates (with the default manure).
-  To be confirmed by FC.
-- The median of L57 (`ifa_crop_median`: IFA rate / default yield, for bellpepper, chilli, eggplant in the countries
-  without an IFA rate) still runs over the FAOSTAT default yields, the protected ones included (unchanged).
+  Confirmed by FC 2026-12-04.
+- The median of L57 (`ifa_crop_median`) leaves out the countries whose default yield is protected (see below).
 - `scripts/build_default_yield.py` keeps the column on a rebuild (rows marked protected in the current table); the
   rebuild from the FAOSTAT download gives the same file.
 
@@ -4277,6 +4276,26 @@ default mineral N at the default yield is the capped rate.
 
 7 of the 17 sweetcorn datasets change; no zero before or after.
 
+### L57 median without the protected yields
+
+Decision of FC (2026-12-04): in `_ifa_n_per_kg_crop_median` (rule `ifa_crop_median` of
+`data/n_uptake_other_crop_parameters.csv`, decision L57) the countries whose default yield has `yield_basis` =
+protected are left out: the IFA rate is a field rate, and rate / default yield over a greenhouse yield is not a field
+reference. The countries without a row of their own in `data/default_yield.csv` keep the GLO yield in the median, as
+since L57. Only the datasets with this rule change: today bellpepper, chilli and eggplant AU (no IFA rate), with their
+default manure, which follows the mineral N (L40, L57).
+
+| Crop | Countries in the median | Median kg N/kg | AU default yield kg/ha | AU mineral N before | after |
+|---|---|---|---|---|---|
+| bellpepper, chilli | 38 -> 32 | 0.0055134 -> 0.0066983 | 22 062.8 | 121.6405 | 147.7833 |
+| eggplant | 38 -> 36 | 0.0041696 -> 0.0041949 | 21 770.9 | 90.7749 | 91.3274 |
+
+Written (balance) NO3 of AU: bellpepper and chilli 165.9 -> 190.2, eggplant 129.3 -> 129.8 kg/ha. The brief expected
+35 -> 29 countries (0.0061713 -> 0.0068026, AU 136.1559 -> 150.0833) and eggplant 25 -> 23 (0.0049013 -> 0.0052465,
+AU 106.7066 -> 114.2214): these values also leave out the countries that take the GLO yield (bellpepper BR, RU, VN;
+eggplant 13 countries). That would change the median of every crop with the rule (e.g. chick pea 0.0165 -> 0.0287,
+lentil 0.0158 -> 0.0318, sesame 0.0451 -> 0.0103 kg N/kg); FC chose the protected yields only (2026-12-04).
+
 ### Default datasets (`scripts/compare_nitrate_methods.py`)
 
 | | Before (main 79518e3) | After |
@@ -4286,7 +4305,7 @@ default mineral N at the default yield is the capped rate.
 | annual crops | 878, 57 zeros, ratio 0.76 | 848, 23 zeros, ratio 0.79 (0.38-1.33) |
 | group (d) | 215, 65 zeros, ratio 0.49 | 215, 50 zeros, ratio 0.60 (0.14-0.97) |
 | groups (a), (b), no tree term, (c) | unchanged | unchanged |
-| datasets changed | | 73 (cotton 23, banana 16, coffee arabica 9, coffee robusta 9, oil palm 9, sweetcorn 7) |
+| datasets changed | | 76 (cotton 23, banana 16, coffee arabica 9, coffee robusta 9, oil palm 9, sweetcorn 7, bellpepper AU, chilli AU, eggplant AU) |
 
 Zeros 134 -> 85: -30 protected pairs, -4 cotton, -15 in group (d) (banana 10, coffee 2 + 2, oil palm 1).
 
@@ -4298,5 +4317,4 @@ apple_FR, wheat_IT and rice_IN: all outputs unchanged (`scripts/compare_regressi
 
 (1) the floor for all 11 perennial crops with a tree term of L83 (4 zeros left, but the floor is above the documented doses: cocoa WFLDB L3 CI 30, GH 0, ID 66 against U + tree ~115; coconut ID 45 against 112; tea KE 82 and LK 62 (L1) against 442 and 237; tea TR 670); the crop-specific FUBC exact median per t for these crops (46 zeros left); WFLDB L3 doses (21 datasets only). Pineapple, cocoa, coconut, tea and cashew keep their defaults: their zeros are structural (gross litter term as uptake, litter N not an input; Mh / 1.2 is an arable value). (2) Protected yields: floor = N uptake (up to 1321 kg N/ha; WFLDB TomatoNL is a greenhouse dataset, 1025 kg N at 483 t); a proxy open-field yield (median of the other countries: no source); removing the 30 yields (would also remove the greenhouse default). Red and white cabbage NZ and RU are not protected cultivation (36-76 t/ha): zero balance kept with the DC-4 warning. (3) Cotton: floor = N uptake (up to 314 kg N/ha); the Tier 1 fresh content 58.5 kg N/t (mean of IFA 2020 4.75 % and FAO 2020 6.4 % N in fresh seed cotton) kept. (4) Sweet corn: 14.3 kg N/t x yield in every country without an exact rate (raises FR 76 -> 297, US 197 -> 262 against WFLDB L3 US 100 at 13.9 t); the median of WFLDB L3 per t (7.7 kg N/t). Not changed: sugar beet (exact FUBC rates close to WFLDB L3: FR 85 / 103, DE 95 / 150, US 118 / 190; floor = U ~270 rejected), cassava GH, apple, mandarin and lemon CN (FUBC 9 subgroup), tea CN (exact FUBC 9 rate over 2.99 Mha; WFLDB L3 35 is below U + tree 193), almond US.
 
-Open: confirmation of FC for the default mineral N of open-ground datasets with a protected FAOSTAT yield (IFA rate at
-the provider's yield); the written method of banana, coffee and oil palm (L85).
+Open: the written method of banana, coffee and oil palm (L85).
