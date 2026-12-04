@@ -5,9 +5,12 @@ flooded (DC-1); for the perennial crops the balance has Mh / 1.2 (DC-2) and the 
 for all crops (DC-5). Decision L82: the balance is also written for the 13 perennial crops with nitrate_written_method =
 balance in data/tree_n_requirement.csv (DC-6, DC-8), SQCB for the other 17 and flooded rice; the default mineral N of the
 citrus crops (mineral_n_floor = yes) is at least the N uptake + tree N requirement (DC-7). Decision L84: the floor also
-for banana, coffee (arabica, robusta) and oil palm (SQCB still written); the crop x country pairs whose FAOSTAT yield is
+for banana, coffee (arabica, robusta) and oil palm; the crop x country pairs whose FAOSTAT yield is
 a protected-cultivation yield (yield_basis = protected in data/default_yield.csv) have no open-ground default yield and
-are skipped (counted in section 3). Both methods are computed for every dataset.
+are skipped (counted in section 3). Decision L85: the balance is also written for banana, coffee (arabica, robusta), oil
+palm, mango, raspberry and blueberry (20 perennial crops with the balance written); the report groups follow the
+columns of data/tree_n_requirement.csv, so the floor crops of L84 are in group (b) with the citrus crops. Both methods
+are computed for every dataset.
 
 Sections of the report (Markdown on stdout):
 1. Inputs of the coefficient for the regression cases: drainage-season rain and soil class shares.
@@ -15,17 +18,18 @@ Sections of the report (Markdown on stdout):
    method.
 3. Default datasets (crop x country of data/default_yield.csv, without GLO, the flooded crops and the
    protected-cultivation pairs (L84), open ground, all other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences;
-   split by group (annual crops; perennial crops with the balance written: (a) sourced tree term, (b) citrus with the
-   mineral N floor, asparagus and sugarcane; perennial crops with SQCB written, by column sqcb_reason (L83): (c)
-   evaluated (olive and grape, DC-6), (d) pending (the 11 crops with a tree term of L83, and cranberry,
-   pomegranate and mulberry without a source); flooded rice, not run; groups taken from data/tree_n_requirement.csv) with ratio statistics, the
+   split by group (annual crops; perennial crops with the balance written: (a) sourced tree term, (b) default mineral
+   N with the floor (mineral_n_floor = yes: citrus L82, banana, coffee and oil palm L84), asparagus and sugarcane
+   (no tree term); perennial crops with SQCB written, by column sqcb_reason (L83): (c) evaluated, (d) pending; flooded
+   rice, not run; groups taken from data/tree_n_requirement.csv, no crop list in the code) with ratio statistics, the
    datasets whose SQCB NO3-N is above the N surplus (balance), the written nitrate and zeros by cause; split by
    temperature factor f_climate = 1 and < 1 and at 0.95; distributions of the inputs of Mh
    (data/salca_mh_soil_climate.csv), countries with f_climate < 1 and datasets with corr_clay_humus > 1.4.
    The 30 perennial crops: per crop the written method, the median ratio, zeros, median tree N requirement and corr_LU,
    and the datasets whose tree N requirement is 0 without a source (warning when written). Perennial crops with the
-   balance written: written NO3 at 86f479b (SQCB, citrus without the floor) and now, and the zeros. Citrus floor (L82,
-   DC-7): datasets raised, mineral N, ratio, NH3, N2O and written NO3 without and with the floor.
+   balance written: written NO3 at 86f479b (SQCB, group (b) without the floor) and now, per crop with the SQCB NO3
+   of now (the written NO3 before L85 for the crops of L85), and the zeros. Floor of the default mineral N (L82 DC-7,
+   L84): datasets raised, mineral N, ratio, NH3, N2O and written NO3 without and with the floor.
 4. Moisture check of the N contents of the default N uptake (L28, L41) against the dry mass of the Master Data product
    of the yield (T24, L74): report only.
 
@@ -59,7 +63,8 @@ from defaultTables import N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP  # noqa: E402
 
 GROUPS = (("annual", "annual crops, balance written"),
           ("a", "(a) perennial crops with a sourced tree N requirement, balance written"),
-          ("b", "(b) citrus crops, balance written, default mineral N with the floor of L82"),
+          ("b", "(b) perennial crops with the default mineral N floor (mineral_n_floor = yes; L82, L84), balance "
+                "written"),
           ("no_tree_term", "perennial crops without a tree term (residues or whole plant in the N uptake), "
                            "balance written"),
           ("c", "(c) perennial crops kept on SQCB after evaluation (sqcb_reason evaluated), SQCB written"),
@@ -73,7 +78,7 @@ MINERAL_N_SOURCES = {
     "zero": "0, no IFA rate and no rule (L55)",
 }
 UPTAKE_TERMS = ("n_uptake", "tree_n_requirement_n")
-CITRUS_COLUMNS = ("mineral_n_without_floor", "floor", "raised", "sqcb_no3_without_floor", "balance_without_floor",
+FLOOR_COLUMNS = ("mineral_n_without_floor", "floor", "raised", "sqcb_no3_without_floor", "balance_without_floor",
                   "balance_no3_without_floor",
                   "written_no3_86f479b", "nh3_without_floor", "nh3_floor", "n2o_86f479b", "n2o_floor")
 TERMS = ("mineral_n", "available_organic_n", "n_som", "irrigation_water_n", "soil_mineralisation_n", "n_uptake",
@@ -111,7 +116,8 @@ def _tree_rows():
 
 
 def group(crop):
-    """Group of a crop in the report, from data/tree_n_requirement.csv (decisions L82, L83: column sqcb_reason)."""
+    """Group of a crop in the report, from data/tree_n_requirement.csv (decisions L82, L83: column sqcb_reason; L85:
+    (b) is every crop with the balance written and mineral_n_floor = yes, not only the citrus crops)."""
     if not nb.is_perennial(crop):
         return "annual"
     row = _tree_rows()[crop]
@@ -236,7 +242,7 @@ def default_datasets():
             sqcb, balance, model, output = run(dict(inputs))
             row = {"crop": crop, "country": country, "group": group(crop)}
             if row["group"] == "b":
-                row.update(citrus_without_floor(inputs, output))
+                row.update(without_floor(inputs, output))
         except Exception as error:  # report, do not stop the comparison
             out.append({"crop": crop, "country": country, "error": "%s: %s" % (type(error).__name__, error)})
             continue
@@ -250,9 +256,9 @@ def default_datasets():
     return out
 
 
-def citrus_without_floor(inputs, output):
-    """Floor of L82 (DC-7) of a citrus dataset: mineral N, NH3, N2O and nitrate without the floor and with SQCB
-    written (the state of 86f479b), next to the NH3 and N2O with the floor."""
+def without_floor(inputs, output):
+    """Floor of L82 (DC-7) and L84 of a dataset of group (b): mineral N, NH3, N2O and nitrate without the floor and
+    with SQCB written (the state of 86f479b), next to the NH3 and N2O with the floor."""
     without, floor = mineral_n_without_floor(inputs["crop"], inputs["country"])
     out = {"mineral_n_without_floor": without, "floor": floor, "raised": floor > without,
            "nh3_floor": output["ammonia_total"], "n2o_floor": output["N2o_air"]}
@@ -328,7 +334,7 @@ def zero_causes(ok):
 
 def section_groups(ok):
     """Split of the default datasets by written method and group (L81 DC-1, L82 DC-6; data/tree_n_requirement.csv)."""
-    print("\nSplit by group (decisions L81, L82):\n")
+    print("\nSplit by group (decisions L81, L82, L85):\n")
     perennial = [r for r in ok if r["group"] != "annual"]
     for method in ("balance", "sqcb"):
         rows = [r for r in perennial if r["written_method"] == method]
@@ -383,21 +389,23 @@ def section_perennials(ok):
     print("\n- datasets whose tree N requirement is 0 without a source: %d of %d, written with the balance (warning): %d"
           % (len(missing), len(rows), sum(1 for r in missing if r["written_method"] == "balance")))
     section_written_perennials(rows)
-    section_citrus_floor([r for r in rows if r["group"] == "b"])
+    section_floor([r for r in rows if r["group"] == "b"])
 
 
 def written_no3_86f479b(r):
-    """Written NO3 of a dataset at 86f479b (L81): SQCB for every perennial crop, citrus without the floor of L82."""
+    """Written NO3 of a dataset at 86f479b (L81): SQCB for every perennial crop, the crops of group (b) without the
+    floor of L82 and L84."""
     return r["sqcb_no3_without_floor"] if r["group"] == "b" else r["sqcb_no3"]
 
 
 def section_written_perennials(rows):
-    """Perennial crops with the balance written (L82, DC-6, DC-8): written nitrate before and after, zeros."""
+    """Perennial crops with the balance written (L82 DC-6, DC-8; L85): written nitrate at 86f479b and now, per crop
+    with the SQCB nitrate of now (written before L85 for the crops of L85), zeros."""
     written = [r for r in rows if r["written_method"] == "balance"]
     if not written:
         return
-    print("\n### Perennial crops with the balance written (L82)\n")
-    print("- datasets: %d; median written kg NO3/ha: 86f479b (SQCB, citrus without the floor) %.1f, now %.1f"
+    print("\n### Perennial crops with the balance written (L82, L85)\n")
+    print("- datasets: %d; median written kg NO3/ha: 86f479b (SQCB, group (b) without the floor) %.1f, now %.1f"
           % (len(written), statistics.median(written_no3_86f479b(r) for r in written),
              statistics.median(r["written_no3"] for r in written)))
     zeros = sorted((r["crop"], r["country"]) for r in written if r["written_no3"] == 0.0)
@@ -406,6 +414,15 @@ def section_written_perennials(rows):
         sub = [r for r in written if r["group"] == key]
         if sub:
             print("  - %s: %d zeros of %d" % (label, sum(1 for r in sub if r["written_no3"] == 0.0), len(sub)))
+    print("\n| crop | group | datasets | median written NO3 86f479b | median SQCB NO3 now | median written NO3 now | "
+          "zero written |")
+    print("|---|---|---|---|---|---|---|")
+    for crop in sorted({r["crop"] for r in written}):
+        sub = [r for r in written if r["crop"] == crop]
+        print("| %s | %s | %d | %.1f | %.1f | %.1f | %d |" % (
+            crop, sub[0]["group"], len(sub), statistics.median(written_no3_86f479b(r) for r in sub),
+            statistics.median(r["sqcb_no3"] for r in sub), statistics.median(r["written_no3"] for r in sub),
+            sum(1 for r in sub if r["written_no3"] == 0.0)))
 
 
 def _change(rows, old, new):
@@ -414,12 +431,12 @@ def _change(rows, old, new):
     return "%+.2f (%+.2f to %+.2f)" % (statistics.median(diffs), diffs[0], diffs[-1])
 
 
-def section_citrus_floor(rows):
-    """Floor of the default mineral N of the citrus crops (L82, DC-7)."""
+def section_floor(rows):
+    """Floor of the default mineral N of the crops of group (b) (L82 DC-7, L84)."""
     if not rows:
         return
     raised = [r for r in rows if r["raised"]]
-    print("\n### Citrus floor of the default mineral N (L82, DC-7)\n")
+    print("\n### Floor of the default mineral N (L82 DC-7, L84; crops: %s)\n" % ", ".join(sorted({r["crop"] for r in rows})))
     print("Default mineral N = max(default of L33 / L34 / level 1, N uptake + tree N requirement); manure not "
           "subtracted. Values without the floor: mineral N of 86f479b given in the template, SQCB written.\n")
     print("- datasets raised: %d of %d" % (len(raised), len(rows)))
@@ -434,7 +451,7 @@ def section_citrus_floor(rows):
     after = [r["ratio"] for r in rows if r["ratio"] is not None]
     for label, ratios in (("without the floor", before), ("with the floor", after)):
         q = statistics.quantiles(ratios, n=4)
-        print("- balance NO3 / SQCB NO3 of the %d citrus datasets %s: median %.2f, quartiles %.2f-%.2f"
+        print("- balance NO3 / SQCB NO3 of the %d datasets of group (b) %s: median %.2f, quartiles %.2f-%.2f"
               % (len(rows), label, statistics.median(ratios), q[0], q[2]))
     above = sum(1 for r in rows if r["sqcb_no3_without_floor"] / N_TO_NO3_FACTOR > max(r["balance_without_floor"], 0.0))
     print("- SQCB NO3-N above the N surplus (balance): without the floor %d, with the floor %d" % (
@@ -612,7 +629,7 @@ def main(argv=None):
         inputs = rs.load_inputs(name)
         sqcb, balance, model, _ = run(dict(inputs))
         cases[name] = (inputs, model, balance, sqcb)
-    print("# Nitrate leaching: SQCB regression against the nitrogen balance (decisions L77, L80, L81, L82)\n")
+    print("# Nitrate leaching: SQCB regression against the nitrogen balance (decisions L77, L80 to L85)\n")
     section_inputs({k: v[:3] for k, v in cases.items()})
     section_cases(cases)
     rows = default_datasets()
@@ -621,7 +638,7 @@ def main(argv=None):
     if args.csv:
         columns = ["crop", "country", "group", "written_method", "sqcb_no3", "balance_no3", "written_no3", "ratio",
                    "mineral_n_source", "drainage_rain_mm", "coefficient", "corr_lu", "tree_n_requirement_missing"] \
-            + list(TERMS) + list(MH_COLUMNS) + list(CITRUS_COLUMNS) + ["error"]
+            + list(TERMS) + list(MH_COLUMNS) + list(FLOOR_COLUMNS) + ["error"]
         with open(args.csv, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=columns, lineterminator="\n")
             writer.writeheader()
