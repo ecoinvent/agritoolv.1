@@ -14,8 +14,8 @@ Sections of the report (Markdown on stdout):
 3. Default datasets (crop x country of data/default_yield.csv, without GLO and the flooded crops, open ground, all
    other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences;
    split by group (annual crops; perennial crops with the balance written: (a) sourced tree term, (b) citrus with the
-   mineral N floor, asparagus and sugarcane; perennial crops with SQCB written: (c) olive and grape, (d) tree term 0
-   without a source; flooded rice, not run; groups taken from data/tree_n_requirement.csv) with ratio statistics, the
+   mineral N floor, asparagus and sugarcane; perennial crops with SQCB written: (c) sourced tree term (olive, grape
+   and the 11 crops of L83), (d) tree term 0 without a source; flooded rice, not run; groups taken from data/tree_n_requirement.csv) with ratio statistics, the
    datasets whose SQCB NO3-N is above the N surplus (balance), the written nitrate and zeros by cause; split by
    temperature factor f_climate = 1 and < 1 and at 0.95; distributions of the inputs of Mh
    (data/salca_mh_soil_climate.csv), countries with f_climate < 1 and datasets with corr_clay_humus > 1.4.

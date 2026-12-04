@@ -4069,3 +4069,110 @@ provisional.
 
 Limit: in the citrus datasets raised by the floor the leaching is driven by Mh: with mineral N = N uptake + tree N
 requirement, the N surplus is Mh + available organic N + N_som - the gaseous losses.
+
+## 68. Sourced tree N requirement for 11 perennial crops, balance check only (decision L83, 2026-12-04)
+
+The 0 rows without a source of 11 crops in `data/tree_n_requirement.csv` (DC-3 of L81) are replaced by values from the
+documents supplied by FC on 2026-12-04 (`Literature/`, registered in `data/sources.csv`). 12 rows (coffee arabica and
+robusta), status proposed until FC signs them in the pull request, `no_source_warning` no. `nitrate_written_method`
+stays sqcb for all of them: the term is used in the balance computed next to SQCB, not written (DC-6 is re-evaluated
+later). No change to the model code, to the default N uptake U, to SQCB or to the regression snapshots.
+
+| Crop | Basis | Value | Unit | Source | Derivation |
+|---|---|---|---|---|---|
+| coffee_arabica, coffee_robusta | per_t_fruit | 37 | kg N/t green beans | Fenilli et al. 2008 Fig. 5 and text; Fenilli et al. 2007 Table 1 | leaf litter of year 2: (149.8 - 79.4) / Ndff 0.498 = 141 + root increment 35 kg N/ha, at 4764 kg/ha dry beans; frame growth of the young plantation excluded (with it 66); robusta proxy arabica |
+| tea | per_t_fruit | 129 | kg N/t made tea | IFA 1992, tea chapter (UPASI) | foliage 3.9 + fallen leaves 2.6 + stems 3.2 + roots 3.2 kg N per 100 kg made tea; plucks 4.0 = WFLDB 40.7 g N/kg (yield term) |
+| pineapple | per_t_fruit | 5.2 | kg N/t | Pegoraro et al. 2014 | (452 - 78) / 71.77 t: leaves, stem, roots, slips; per crop cycle |
+| banana | per_t_fruit | 3.0 | kg N/t | Irizarry et al. 1988 Table 1 | 276 kg N/ha per crop / 55.485 t = 4.97, minus U per t 2.018 (fruit 1.822 + 1/3 x residue 0.588 g N/kg) = 2.96 |
+| mango | per_t_fruit | 1.8 | kg N/t | Silber et al. 2022 Tables 1-2, section 3.4 | (196 - 94 g N/tree) / 56 kg; young trees in lysimeters; provisional |
+| palmtree | per_t_fruit | 2.0 | kg N/t FFB | IFA 1992, oil palm chapter (Ng and Thamboo 1967) | total uptake 191 kg N/ha at 24 t FFB = 8.0 kg N/t minus the WFLDB 'whole plant' content 6.0 in U |
+| cashew | per_t_fruit | 87 | kg N/t nuts | IFA 1992, cashew chapter (Mohapatra et al. 1973) | (1.72 leaf, stem, root + 0.37 cashew apple kg N/tree) / 0.024 t nuts; 72 without the apple; weak |
+| blueberry | per_ha | 45 | kg N/(ha yr) | Banados et al. 2006 Fig. 2 | mature 'Bluecrop', plant N February-September 48 (0.45 m) and 42 (1.2 m) kg N/ha |
+| raspberry | per_ha | 30 | kg N/(ha yr) | Strik and Bryla 2015 Table 1 (Rempel et al. 2004) | floricane prunings in August 17.3 lb/acre = 19.4 + senescing primocane leaves 9.5 lb/acre = 10.6 |
+| cocoa | per_ha | 88 | kg N/(ha yr) | Hartemink 2005 Table II; van Vliet et al. 2015 Table 3 | litter fall of the cocoa trees alone, mean of MY 84, VE 115, CM 52 = 84, + growth 3.5 (Boyer 1973) |
+| coconut | per_ha | 41.3 | kg N/(ha yr) | Somasiri et al. 2003, COCOS 15, Table 4 | fallen fronds 33.38 + inflorescences 7.88 at 158 palms/ha, 17 380 nuts |
+| cranberry, pomegranate, mulberry | per_ha | 0 | kg N/(ha yr) | - | unchanged: no source, warning when written |
+
+Banana: the brief gave 2.6 kg N/t = (276 - 134.8) / 55.5. 134.8 = 55.485 t x 1.82208 x (1 + 1/3) applies the legacy
+residue ratio 1/3 to the N content of the fruit instead of the residues (0.58752 g N/kg FM, WFLDB sheet 4), and
+(276 - 134.8) / 55.485 is 2.54. The default N uptake of the tool is 2.01792 g N/kg of yield (111.96 kg N at
+55.485 t), so the term net of U is (276 - 111.96) / 55.485 = 2.96; FC chose 3.0 (2026-12-04).
+
+### Tree term at the default yield (`data/default_yield.csv`, 1 crop cycle per year)
+
+| Dataset | Yield kg/ha | Tree N requirement kg N/ha |
+|---|---|---|
+| tea KE | 2493.9 | 129 x 2.4939 = 321.7 |
+| banana EC | 38 961 | 3.0 x 38.961 = 116.9 |
+| pineapple CR | 66 568 | 5.2 x 66.568 = 346.2 |
+| coffee_arabica BR | 1708 | 37 x 1.708 = 63.2 |
+| cashew VN | 1195 | 87 x 1.195 = 104.0 |
+| mango IN | 9758 | 1.8 x 9.758 = 17.6 |
+| palmtree ID | 17 354 | 2.0 x 17.354 = 34.7 |
+| cocoa CI, coconut ID, blueberry US, raspberry RU | - | 88, 41.3, 45, 30 |
+
+The warning 'tree N requirement not available' no longer applies to the 11 crops; it stays for cranberry (and
+pomegranate and mulberry, which have no default dataset).
+
+### Regression cases
+
+apple_FR, wheat_IT and rice_IN: all outputs unchanged (`scripts/compare_regression.py`: 0 changed keys).
+
+### Default datasets of the former group (d)
+
+`scripts/compare_nitrate_methods.py` rerun on the 1475 default datasets. The 215 datasets of the former group (d) (tree
+term 0 without a source) now fall in group (c) (sourced tree term, SQCB written: 212) and group (d) (cranberry: 3).
+Same 215 datasets before (main 9e72fe2) and after:
+
+| | Before | After |
+|---|---|---|
+| balance NO3 / SQCB NO3, median (quartiles) | 1.11 (0.67-1.53) | 0.49 (0.00-0.93) |
+| zero balance nitrate | 6 | 65 |
+| median balance NO3 (kg/ha) | 268.2 | 136.6 |
+| SQCB NO3-N above the N surplus | 39 | 119 |
+| written method | SQCB 215 | SQCB 215 |
+| median written NO3 (kg/ha) | 240.7 | 240.7 (unchanged in every dataset) |
+
+The 65 zeros: 53 with N inputs below the N uptake incl. the tree term, 11 negative after the gaseous losses, 1 with a
+leaching coefficient of 0.
+
+| Crop | Datasets | Ratio median before | after | Zero balance before | after | Median tree N kg N/ha | Zero datasets after |
+|---|---|---|---|---|---|---|---|
+| banana | 24 | 1.34 | 0.40 | 0 | 10 | 93.1 | CI ES ID IL IN KE MA PH TR ZA |
+| blueberry | 20 | 0.74 | 0.45 | 0 | 0 | 45.0 | - |
+| cashew | 14 | 0.94 | 0.50 | 2 | 4 | 92.1 | CO PE PH TH |
+| cocoa | 14 | 1.49 | 0.00 | 0 | 12 | 88.0 | CI CO CR EC GH ID IN LK MX PH TH VN |
+| coconut | 16 | 0.70 | 0.00 | 3 | 11 | 41.3 | BR CN CO CR EC GH ID MX PE PH VN |
+| coffee_arabica | 17 | 1.30 | 0.94 | 0 | 2 | 30.2 | CN VN |
+| coffee_robusta | 17 | 1.32 | 0.91 | 0 | 2 | 30.2 | CN VN |
+| cranberry | 3 | 0.77 | 0.77 | 0 | 0 | 0.0 | - |
+| mango | 22 | 1.05 | 0.88 | 0 | 0 | 18.7 | - |
+| palmtree | 12 | 0.96 | 0.66 | 0 | 1 | 29.4 | TH |
+| pineapple | 21 | 1.10 | 0.00 | 0 | 15 | 194.5 | AU BR CI CN CO CR EC GH ID IL KE MX PH TH US |
+| raspberry | 20 | 1.18 | 0.87 | 0 | 0 | 30.0 | - |
+| tea | 15 | 1.14 | 0.00 | 1 | 8 | 183.7 | AR BR CO EC IN KE TR ZA |
+
+Examples (kg N/ha and crop cycle; mineral N, available organic N, Mh, N uptake, tree term, balance):
+
+| Dataset | Mineral N (origin) | Avail. org. N | Mh | U | Tree N | Balance | SQCB NO3 | Balance NO3 |
+|---|---|---|---|---|---|---|---|---|
+| coffee_robusta ID | 10.0 (IFA) | 5.6 | 79.3 | 28.0 | 22.8 | 40.8 | 390.6 | 124.2 |
+| coffee_robusta VN | 10.0 (IFA) | 12.6 | 82.0 | 63.2 | 108.3 | -72.4 | 168.9 | 0 |
+| cocoa CI | 22.1 (level 1) | 5.5 | 79.8 | 27.6 | 88.0 | -13.6 | 128.8 | 0 |
+| coconut ID | 3.9 (IFA) | 14.2 | 78.4 | 70.9 | 41.3 | -20.7 | 401.6 | 0 |
+| tea KE | 50.0 (IFA) | 24.0 | 72.7 | 120.1 | 321.7 | -311.0 | 139.7 | 0 |
+| pineapple CR | 160.0 (IFA) | 40.0 | 80.7 | 68.6 | 346.2 | -170.1 | 854.2 | 0 |
+| banana EC | 210.0 (IFA) | 15.7 | 80.0 | 78.6 | 116.9 | 75.5 | 359.8 | 206.9 |
+| cashew VN | 115.6 (IFA) | 28.9 | 77.0 | 25.3 | 104.0 | 66.9 | 508.5 | 177.2 |
+
+The brief expected many zeros for tea, cashew and coffee where the IFA dose is low (coffee robusta ID and VN at 10 kg
+N). Tea has 8 of 15; cashew 4 of 14; coffee 2 of 17 (CN, VN): at ID the yield (615 kg/ha) keeps U and the tree term
+low (22.8 kg N), so the balance stays positive. The most zeros are in pineapple (large tree term at high FAOSTAT
+yields), cocoa (level 1 mineral N, no IFA rate) and coconut (IFA rates of 4-9 kg N/ha).
+
+Rejected: tea 158 kg N/t from Long et al. 2022 (15N harvest index 0.205; a check); coffee 66 kg N/t with the frame
+growth of the young plantation; oil palm 150 kg N/ha of Pardon et al. 2016 and the IFA alternative 118 kg N/(ha yr)
+(both need U corrected to the bunch content, 3.0 kg N/t); cashew 72 without the cashew apple.
+
+Open: DC-6 for these 11 crops; U of oil palm ('whole plant' 6.0 against bunches 3.0 kg N/t); sources for cranberry,
+pomegranate and mulberry.
