@@ -4395,20 +4395,25 @@ direct N2O unchanged.
 
 ### Crops kept on SQCB after evaluation
 
-The balance of pineapple, cocoa, coconut, tea and cashew has 50 zeros in their 80 default datasets (all but one with a
-negative balance):
+SQCB stays written (`sqcb_reason` evaluated). With the L84 defaults the balance of pineapple, cocoa, coconut, tea and
+cashew gives 50 zeros in their 80 default datasets (49 with a negative balance), and SQCB NO3-N is above the balance
+surplus in 68 of 80:
 
-| Crop | Datasets | Zero balance | Ratio median |
-|---|---|---|---|
-| pineapple | 21 | 15 | 0.00 |
-| cocoa | 14 | 12 | 0.00 |
-| coconut | 16 | 11 | 0.00 |
-| tea | 15 | 8 | 0.00 |
-| cashew | 14 | 4 | 0.50 |
+| Crop | Datasets | Zero balance | Ratio median | SQCB NO3-N above the surplus |
+|---|---|---|---|---|
+| pineapple | 21 | 15 | 0.00 | 20 |
+| cocoa | 14 | 12 | 0.00 | 14 |
+| coconut | 16 | 11 | 0.00 | 15 |
+| tea | 15 | 8 | 0.00 | 11 |
+| cashew | 14 | 4 | 0.50 | 8 |
 
-These zeros are structural (L84): the tree term is a gross litter term counted as uptake while the litter N is not an
-input, Mh / 1.2 is an arable value, and the floor of the default mineral N was rejected for them in L84 (above the
-documented doses). SQCB stays written (`sqcb_reason` evaluated).
+The zeros are structural, not a dose defect: the gross tree term (DC-3; litter of cocoa 88 kg N/(ha yr), tea 129 kg
+N/t) leaves the balance as uptake while the litter N does not come back as an input (Mh / 1.2 is an arable value), and
+the floor of DC-7 was rejected for these crops in L84 because U + tree is above the documented doses (cocoa WFLDB L3 CI
+30, GH 0, ID 66 against ~115 kg N; coconut ID 45 against 112; tea KE 82 and LK 62 (L1) against 442 and 237).
+
+Rejected: the balance written for them (zeros); the floor (L84). Re-evaluate when a litter-return input or a net tree
+term with a source is available.
 
 ### Regression cases
 
