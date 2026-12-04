@@ -154,6 +154,15 @@ def test_l83_crops_keep_sqcb_written():
         assert nb.written_method(crop, None) == "sqcb", crop
 
 
+def test_sqcb_reason_follows_the_written_method():
+    # L83: report groups (c) evaluated (olive, grape) and (d) pending (the other perennial crops on SQCB)
+    for row in dataloader.rows("tree_n_requirement.csv"):
+        if row["nitrate_written_method"] == "balance":
+            assert row["sqcb_reason"] == "", row["crop"]
+        else:
+            assert row["sqcb_reason"] == ("evaluated" if row["crop"] in ("olive", "grape") else "pending"), row["crop"]
+
+
 def test_tree_table_covers_the_perennial_crops_and_is_signed():
     perennials = {c for c, r in dataloader.table("crop_types.csv", numeric=False).items()
                   if r["planting_amortised_over_lifetime"] == "yes"}

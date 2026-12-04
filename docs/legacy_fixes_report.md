@@ -4118,11 +4118,18 @@ pomegranate and mulberry, which have no default dataset).
 
 apple_FR, wheat_IT and rice_IN: all outputs unchanged (`scripts/compare_regression.py`: 0 changed keys).
 
-### Default datasets of the former group (d)
+### Report groups: new column `sqcb_reason`
 
-`scripts/compare_nitrate_methods.py` rerun on the 1475 default datasets. The 215 datasets of the former group (d) (tree
-term 0 without a source) now fall in group (c) (sourced tree term, SQCB written: 212) and group (d) (cranberry: 3).
-Same 215 datasets before (main 9e72fe2) and after:
+The groups of the perennial crops written with SQCB are taken from a new column `sqcb_reason` of
+`data/tree_n_requirement.csv` (evaluated or pending; empty for the crops written with the balance), not from lists of
+crops: (c) evaluated = olive and grape (SQCB chosen in DC-6 of L82); (d) pending = the 11 crops of this decision and
+cranberry, pomegranate and mulberry (0 without a source). Without the column the 11 crops, now with a sourced term and
+`no_source_warning` no, would have moved from (d) to (c). The column is signed by FC with the 12 rows.
+
+### Default datasets of group (d)
+
+`scripts/compare_nitrate_methods.py` rerun on the 1475 default datasets. Group (d) keeps the same 215 datasets,
+before (main 9e72fe2) and after:
 
 | | Before | After |
 |---|---|---|
@@ -4171,8 +4178,7 @@ low (22.8 kg N), so the balance stays positive. The most zeros are in pineapple 
 yields), cocoa (level 1 mineral N, no IFA rate) and coconut (IFA rates of 4-9 kg N/ha).
 
 Rejected: tea 158 kg N/t from Long et al. 2022 (15N harvest index 0.205; a check); coffee 66 kg N/t with the frame
-growth of the young plantation; oil palm 150 kg N/ha of Pardon et al. 2016 and the IFA alternative 118 kg N/(ha yr)
-(both need U corrected to the bunch content, 3.0 kg N/t); cashew 72 without the cashew apple.
+growth of the young plantation; cashew 72 without the cashew apple. Oil palm: Pardon et al. 2016 (Table 2): pruned fronds 67-131 (mean 99) + male inflorescences 6-11.2 (8.6) + frond bases 3 + root turnover 3.3-36.8 (20) + trunk and crown immobilisation (whole palm above ground 400-577 kg N over a 25-year cycle, 19.5 per year) = about 150 kg N/(ha yr); rejected because the WFLDB bunch content (6.0 g N/kg, whole plant) already holds most of the vegetative uptake; the IFA alternative 118 kg N/(ha yr) needs U corrected to the bunch content (3.0 kg N/t).
 
 Open: DC-6 for these 11 crops; U of oil palm ('whole plant' 6.0 against bunches 3.0 kg N/t); sources for cranberry,
 pomegranate and mulberry.

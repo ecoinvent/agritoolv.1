@@ -254,7 +254,8 @@ class NModel(object):
         year by the non-fruit organs of the 30 perennial crops (gross: new leaves, wood growth, prunings, roots), 0 for
         the annual crops; in the balance only (nitrogen_uptake_by_crop, SQCB, the direct N2O and the fertiliser
         defaults keep the rule of L32; the citrus floor of the default mineral N uses it, L82 DC-7). Rows with 0 and no
-        source: warning when the balance is written (none of them is written, L82 DC-9; the report counts them).
+        source: warning when the balance is written (none of them is written: they are perennial crops with
+        nitrate_written_method = sqcb, L82 DC-9, L83; the report counts them).
         Crop residue N not in the balance (decision L80): Table 3 of Richner et al. (2014) is a net field
         mineralisation (Annex 1 ch. 3: N uptake - N fertiliser + (Nmin autumn - Nmin spring) on fertilised fields
         whose residues are returned), so the N of the residues incorporated every year is already inside Mh; adding

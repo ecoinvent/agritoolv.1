@@ -14,8 +14,9 @@ Sections of the report (Markdown on stdout):
 3. Default datasets (crop x country of data/default_yield.csv, without GLO and the flooded crops, open ground, all
    other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences;
    split by group (annual crops; perennial crops with the balance written: (a) sourced tree term, (b) citrus with the
-   mineral N floor, asparagus and sugarcane; perennial crops with SQCB written: (c) sourced tree term (olive, grape
-   and the 11 crops of L83), (d) tree term 0 without a source; flooded rice, not run; groups taken from data/tree_n_requirement.csv) with ratio statistics, the
+   mineral N floor, asparagus and sugarcane; perennial crops with SQCB written, by column sqcb_reason (L83): (c)
+   evaluated (olive and grape, DC-6), (d) pending (the 11 crops with a tree term proposed in L83, and cranberry,
+   pomegranate and mulberry without a source); flooded rice, not run; groups taken from data/tree_n_requirement.csv) with ratio statistics, the
    datasets whose SQCB NO3-N is above the N surplus (balance), the written nitrate and zeros by cause; split by
    temperature factor f_climate = 1 and < 1 and at 0.95; distributions of the inputs of Mh
    (data/salca_mh_soil_climate.csv), countries with f_climate < 1 and datasets with corr_clay_humus > 1.4.
@@ -58,8 +59,8 @@ GROUPS = (("annual", "annual crops, balance written"),
           ("b", "(b) citrus crops, balance written, default mineral N with the floor of L82"),
           ("no_tree_term", "perennial crops without a tree term (residues or whole plant in the N uptake), "
                            "balance written"),
-          ("c", "(c) perennial crops with a tree N requirement, SQCB written"),
-          ("d", "(d) perennial crops whose tree N requirement is 0 without a source, SQCB written"))
+          ("c", "(c) perennial crops kept on SQCB after evaluation (sqcb_reason evaluated), SQCB written"),
+          ("d", "(d) perennial crops on SQCB pending evaluation (sqcb_reason pending), SQCB written"))
 INPUT_TERMS = ("mineral_n", "available_organic_n", "n_som", "irrigation_water_n", "soil_mineralisation_n")
 LOSS_TERMS = ("nh3_n", "nox_n", "direct_n2o_n")
 MINERAL_N_SOURCES = {
@@ -107,7 +108,7 @@ def _tree_rows():
 
 
 def group(crop):
-    """Group of a crop in the report, from data/tree_n_requirement.csv (decision L82)."""
+    """Group of a crop in the report, from data/tree_n_requirement.csv (decisions L82, L83: column sqcb_reason)."""
     if not nb.is_perennial(crop):
         return "annual"
     row = _tree_rows()[crop]
@@ -115,7 +116,9 @@ def group(crop):
         if row["mineral_n_floor"] == "yes":
             return "b"
         return "a" if float(row["tree_n_requirement"]) > 0.0 else "no_tree_term"
-    return "d" if row["no_source_warning"] == "yes" else "c"
+    if row["sqcb_reason"] not in ("evaluated", "pending"):
+        raise ValueError("sqcb_reason of %s must be evaluated or pending, got %r" % (crop, row["sqcb_reason"]))
+    return "c" if row["sqcb_reason"] == "evaluated" else "d"
 
 
 def mineral_n_without_floor(crop, country):
