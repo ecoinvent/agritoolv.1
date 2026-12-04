@@ -106,12 +106,23 @@ def _n_uptake_of_tree_residues():
             for row in dataloader.rows("n_uptake_crop_parameters.csv") if row["tree_residues"] == "yes"}
 
 
+def _main_product_dry_mass(crop):
+    """kg dry mass per kg of the Master Data 3.12 product of the crop's main product (crop_main_product.csv ->
+    md312_product_properties.csv, decision L84)."""
+    product = dataloader.table("crop_main_product.csv", numeric=False)[crop]["md312_product"]
+    return dataloader.table("md312_product_properties.csv")[product]["dry_mass_kg_per_kg"]
+
+
 def _n_uptake_per_kg_main_product_other_crops():
     """kg N per kg fresh main product of the crops without WFLDB level 1 coefficients (decision L41), for the N uptake
     of the nitrate model and the default mineral N of decision L57 (n_uptake_other_crop_parameters.csv): N of the
     crop product of Ludemann et al. 2023 (World coefficients of the FAO Cropland Nutrient Budget) or, for fibre flax
     and hemp, N of main and by-product of GRUDAF 2009 Tab. 1 per kg of main product; plus, for the field crops, the
-    above-ground residues of IPCC 2019 Table 11.1a: DRY x R_AG x N_AG."""
+    above-ground residues of IPCC 2019 Table 11.1a: DRY x R_AG x N_AG.
+
+    Column n_content_basis (decision L84): fresh, the Ludemann N per t of fresh product; dry_matter, the Ludemann N in
+    the dry matter (n_pc_dm, %) x the dry mass per kg of the main product of the crop (crop_main_product.csv ->
+    md312_product_properties.csv), for cotton (seed cotton)."""
     ludemann = dataloader.table("ludemann2023_world_crop_coefficients.csv")
     grudaf = dataloader.table("grudaf2009_table1_reference_yields.csv")
     ipcc = dataloader.table("ipcc2019_table11_1a.csv")
@@ -121,8 +132,13 @@ def _n_uptake_per_kg_main_product_other_crops():
             reference = grudaf[row["grudaf_crop"]]
             n = ((reference["n_uptake_main_kg_per_ha"] + reference["n_uptake_by_product_kg_per_ha"])
                  / (reference["main_reference_yield_dt_per_ha"] * 100.0))  # dt -> kg
-        else:
+        elif row["n_content_basis"] == "dry_matter":
+            n = ludemann[row["ludemann_item_code"]]["n_pc_dm"] / 100.0 * _main_product_dry_mass(row["crop"])
+        elif row["n_content_basis"] == "fresh":
             n = ludemann[row["ludemann_item_code"]]["n_kg_per_t_fm"] / 1000.0
+        else:
+            raise ValueError("n_content_basis of %s in n_uptake_other_crop_parameters.csv must be fresh or dry_matter, "
+                             "got %r" % (row["crop"], row["n_content_basis"]))
         if row["ipcc_residue_crop"]:
             residues = ipcc[row["ipcc_residue_crop"]]
             n += residues["dry"] * residues["r_ag"] * residues["n_ag_kg_per_kg_dm"]
@@ -138,6 +154,16 @@ N_UPTAKE_PER_KG_MAIN_PRODUCT_OTHER_CROPS = _n_uptake_per_kg_main_product_other_c
 # ifa_crop_median or n_uptake; crops not listed (mulberry): 0
 MINERAL_N_RULE_WITHOUT_IFA_RATE = {row["crop"]: row["mineral_n_without_ifa_rate"]
                                    for row in dataloader.rows("n_uptake_other_crop_parameters.csv")}
+# Cap of the IFA N rate where the IFA match of the crop is not exact (decision L84), column ifa_n_cap of
+# n_uptake_crop_parameters.csv: exact_crop_median (sweetcorn) = at most the median over the countries with an exact
+# match of IFA N rate / default yield, x the default yield of the country
+IFA_N_CAPS = ("exact_crop_median",)
+IFA_N_CAP_PER_CROP = {row["crop"]: row["ifa_n_cap"] for row in dataloader.rows("n_uptake_crop_parameters.csv")
+                      if row["ifa_n_cap"]}
+for _crop, _cap in IFA_N_CAP_PER_CROP.items():
+    if _cap not in IFA_N_CAPS:
+        raise ValueError("ifa_n_cap of %s in n_uptake_crop_parameters.csv must be one of %s, got %r"
+                         % (_crop, IFA_N_CAPS, _cap))
 # kg N / ha of the tree residues
 N_UPTAKE_OF_TREE_RESIDUES_PER_CROP = _n_uptake_of_tree_residues()
 # Legumes: their default N uptake counts only legume_uptake_share of the uptake (decision L30)
@@ -194,7 +220,7 @@ def _ifa_region_rate(pools, crop, mapping, factor, fubc_factor):
     in the region, each country's rate combined by area: median over the countries times the factor of the country
     (decision L37), at most the highest rate of these countries, each brought to 2021-2023 with its own factor
     (decision L53; a country without factor counts unscaled); None if fewer countries than _IFA_REGION_MIN_COUNTRIES
-    report the crop."""
+    report the crop; returned with the match level as (level, rates), (None, None) without a rate."""
     per_level = {}
     for rows in pools:
         level, matched = _ifa_best_match(rows, crop, mapping)
@@ -202,7 +228,7 @@ def _ifa_region_rate(pools, crop, mapping, factor, fubc_factor):
             per_level.setdefault(level, []).append((rows[0]["fubc_country"], _ifa_area_mean(matched)))
     level = next((level for level in _IFA_LEVELS if level in per_level), None)
     if level is None or len(per_level[level]) < _IFA_REGION_MIN_COUNTRIES:
-        return None
+        return None, None
     rates = {}
     for nutrient in _IFA_NUTRIENTS:
         values = [(fubc_country, country_rates[nutrient]) for fubc_country, country_rates in per_level[level]
@@ -212,13 +238,14 @@ def _ifa_region_rate(pools, crop, mapping, factor, fubc_factor):
             continue
         highest = max(rate * (fubc_factor.get((fubc_country, nutrient)) or 1.0) for fubc_country, rate in values)
         rates[nutrient] = min(statistics.median(rate for _, rate in values) * factor[nutrient], highest)
-    return rates
+    return level, rates
 
 
 def _ifa_mineral_fertiliser():
     """kg N, P2O5 and K2O/ha of mineral fertilisers per crop and country, IFA Fertilizer Use by Crop (Ludemann et al.
     2022; decisions L33, L34, L37): mean rate over the total crop area, {crop: {country: {"n": .., "p2o5": ..,
-    "k2o": ..}}}, None for a nutrient without a value.
+    "k2o": ..}}}, None for a nutrient without a value; and the match level of each rate (exact, subgroup or group,
+    of the country's own FUBC data or of its region), {crop: {country: level}} (decision L84).
 
     FUBC crop names are matched to the crops with ifa_fubc_crop_mapping.csv. The FUBC data of the country first
     (ifa_fubc_country_mapping.csv): the best match level (exact, then subgroup, then group), the rows of that level
@@ -241,7 +268,7 @@ def _ifa_mineral_fertiliser():
             scale[(row["country"], row["nutrient"].lower())] = factor
         if row["fubc_country"]:
             fubc_scale[(row["fubc_country"], row["nutrient"].lower())] = factor
-    table = {}
+    table, levels = {}, {}
     for country_row in dataloader.rows("ifa_fubc_country_mapping.csv"):
         country = country_row["country"]
         own = by_country.get(country_row["fubc_country"], [])
@@ -255,15 +282,16 @@ def _ifa_mineral_fertiliser():
                 rates = {nutrient: None if rate is None else rate * own_factor[nutrient]
                          for nutrient, rate in _ifa_area_mean(matched).items()}
             else:
-                rates = _ifa_region_rate(region, crop, mapping, factor, fubc_scale)
+                level, rates = _ifa_region_rate(region, crop, mapping, factor, fubc_scale)
             if rates is not None:
                 table.setdefault(crop, {})[country] = rates
-    return table
+                levels.setdefault(crop, {})[country] = level
+    return table, levels
 
 
 # kg N, P2O5 and K2O/ha of mineral fertilisers in 2021-2023 (IFA, decisions L33, L34, L37, L53),
-# {crop: {country: {..}}}
-IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY = _ifa_mineral_fertiliser()
+# {crop: {country: {..}}}; match level of each rate, {crop: {country: "exact", "subgroup" or "group"}} (decision L84)
+IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY, IFA_MATCH_LEVEL_PER_CROP_PER_COUNTRY = _ifa_mineral_fertiliser()
 
 # Decision L74: read only for the crops without a Master Data 3.12 product in data/crop_main_product.csv (status
 # not_needed, decision L76: blueberry, cassava, cranberry, ginger, guar, citruslime, raspberry, turmeric); the other crops take the carbon content, non-fossil of their product (legacy, undocumented,

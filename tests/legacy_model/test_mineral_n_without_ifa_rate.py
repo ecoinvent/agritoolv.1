@@ -8,6 +8,7 @@ import pytest
 
 import dataloader
 from defaultGeneration import DefaultValuesWrapper, DEFAULTS_VALUES_GENERATORS
+from defaultMatrixYieldPerCropCycle import default_yield, is_protected
 from defaultTables import IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY as IFA, \
     N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP, MINERAL_N_RULE_WITHOUT_IFA_RATE as RULE
 
@@ -21,11 +22,12 @@ def _defaults(**inputs):
 
 
 def _crop_median(crop):
+    # over the FAOSTAT default yields (GLO when the country has none), without the protected-cultivation yields (L84)
     ratios = []
     for country, rates in IFA[crop].items():
-        default_yield = _defaults(crop=crop, country=country)["yield_main_product_per_crop_cycle"]
-        if rates["n"] is not None and default_yield:
-            ratios.append(rates["n"] / default_yield)
+        faostat_yield, basis = default_yield(crop, country)
+        if rates["n"] is not None and faostat_yield and basis != "protected":
+            ratios.append(rates["n"] / faostat_yield)
     return statistics.median(ratios)
 
 
@@ -70,6 +72,8 @@ def test_remaining_zeros():
     zeros = set()
     for crop in OTHER_CROPS:
         for country in COUNTRIES:
+            if is_protected(crop, country):  # no open-ground default yield (L84)
+                continue
             if _defaults(crop=crop, country=country)["nitrogen_from_mineral_fert"] == 0.0:
                 zeros.add((crop, country))
     no_yield = {(crop, country) for crop in ("guar", "mulberry", "pomegranate") for country in COUNTRIES}

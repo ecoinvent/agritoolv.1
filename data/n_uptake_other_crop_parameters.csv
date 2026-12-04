@@ -1,28 +1,28 @@
-crop,ludemann_item_code,ludemann_item,grudaf_crop,ipcc_residue_crop,mineral_n_without_ifa_rate,note,status,reviewed_by
-bellpepper,401,"Chillies and peppers, green",,,ifa_crop_median,,confirmed,FC
-blueberry,552,Blueberries,,,ifa_crop_median,,confirmed,FC
-cabbage_red,358,Cabbages and other brassicas,,,ifa_crop_median,,confirmed,FC
-cabbage_white,358,Cabbages and other brassicas,,,ifa_crop_median,,confirmed,FC
-cashew,217,"Cashew nuts, with shell",,,ifa_crop_median,,confirmed,FC
-cassava,125,Cassava,,Potatoes and Tubers,ifa_crop_median,,confirmed,FC
-castor_beans,265,Castor oil seed,,Generic value for crops not indicated below,ifa_crop_median,open: the Tier 1 mean includes the row 'Oil of Castor Beans' with 0 kg N/t (Lassaletta et al. 2014); the seed row of that source is 28.8 kg N/t,confirmed,FC
-chick_pea,191,Chick peas,,Beans and Pulses,ifa_crop_median,,confirmed,FC
-chilli,401,"Chillies and peppers, green",,,ifa_crop_median,,confirmed,FC
-coriander,711,"Anise, badian, fennel, coriander",,Generic value for crops not indicated below,n_uptake,,confirmed,FC
-cotton,328,Seed cotton,,Generic value for crops not indicated below,ifa_crop_median,open: the Tier 1 value is the mean of 4.75 % (IFA 2020) and 6.4 % (FAO 2020) N in fresh seed cotton; Zhang et al. 2021 give 3.34 % N in the dry matter,confirmed,FC
-cranberry,554,Cranberries,,,ifa_crop_median,,confirmed,FC
-eggplant,399,Eggplants (aubergines),,,ifa_crop_median,,confirmed,FC
-flax,,,Faserlein,,n_uptake,fibre flax: fibres and seeds per kg of fibre; the Ludemann items are fibre and tow (773) only,confirmed,FC
-ginger,720,Ginger,,,n_uptake,,confirmed,FC
-grape,560,Grapes,,,ifa_crop_median,,confirmed,FC
-guar,211,Pulses nes,,Beans and Pulses,n_uptake,no FAOSTAT item of its own (default_yield.csv): Pulses nes,confirmed,FC
-hemp,,,Faserhanf,,n_uptake,"fibre hemp: stems, seeds and leaves per kg of stems; the Ludemann item 'Hemp tow waste' (777) has generic fibre contents",confirmed,FC
-lentil,201,Lentils,,Beans and Pulses,ifa_crop_median,,confirmed,FC
-mango,571,"Mangoes, mangosteens, guavas",,,ifa_crop_median,,confirmed,FC
-mint,748,Peppermint,,,n_uptake,,confirmed,FC
-pearl_millet,79,Millet,,Millet,ifa_crop_median,,confirmed,FC
-pineapple,574,Pineapples,,,ifa_crop_median,"replaces the legacy rule N uptake = 2 % of the dry yield (legacy, undocumented)",confirmed,FC
-pomegranate,619,"Fruit, fresh nes",,,n_uptake,"no FAOSTAT item of its own (default_yield.csv): Fruit, fresh nes",confirmed,FC
-raspberry,547,Raspberries,,,ifa_crop_median,,confirmed,FC
-sesame_seed,289,Sesame seed,,Generic value for crops not indicated below,ifa_crop_median,,confirmed,FC
-turmeric,720,Ginger,,,n_uptake,"FAOSTAT item Ginger, as for the default yield (L23)",confirmed,FC
+crop,ludemann_item_code,ludemann_item,grudaf_crop,ipcc_residue_crop,mineral_n_without_ifa_rate,n_content_basis,note,status,reviewed_by
+bellpepper,401,"Chillies and peppers, green",,,ifa_crop_median,fresh,,confirmed,FC
+blueberry,552,Blueberries,,,ifa_crop_median,fresh,,confirmed,FC
+cabbage_red,358,Cabbages and other brassicas,,,ifa_crop_median,fresh,,confirmed,FC
+cabbage_white,358,Cabbages and other brassicas,,,ifa_crop_median,fresh,,confirmed,FC
+cashew,217,"Cashew nuts, with shell",,,ifa_crop_median,fresh,,confirmed,FC
+cassava,125,Cassava,,Potatoes and Tubers,ifa_crop_median,fresh,,confirmed,FC
+castor_beans,265,Castor oil seed,,Generic value for crops not indicated below,ifa_crop_median,fresh,open: the Tier 1 mean includes the row 'Oil of Castor Beans' with 0 kg N/t (Lassaletta et al. 2014); the seed row of that source is 28.8 kg N/t,confirmed,FC
+chick_pea,191,Chick peas,,Beans and Pulses,ifa_crop_median,fresh,,confirmed,FC
+chilli,401,"Chillies and peppers, green",,,ifa_crop_median,fresh,,confirmed,FC
+coriander,711,"Anise, badian, fennel, coriander",,Generic value for crops not indicated below,n_uptake,fresh,,confirmed,FC
+cotton,328,Seed cotton,,Generic value for crops not indicated below,ifa_crop_median,dry_matter,"N in the dry matter of Ludemann et al. 2023 (n_pc_dm 3.34 %, Zhang et al. 2021) x dry mass of seed-cotton (md312_product_properties.csv) (decision L84)",confirmed,FC
+cranberry,554,Cranberries,,,ifa_crop_median,fresh,,confirmed,FC
+eggplant,399,Eggplants (aubergines),,,ifa_crop_median,fresh,,confirmed,FC
+flax,,,Faserlein,,n_uptake,fresh,fibre flax: fibres and seeds per kg of fibre; the Ludemann items are fibre and tow (773) only,confirmed,FC
+ginger,720,Ginger,,,n_uptake,fresh,,confirmed,FC
+grape,560,Grapes,,,ifa_crop_median,fresh,,confirmed,FC
+guar,211,Pulses nes,,Beans and Pulses,n_uptake,fresh,no FAOSTAT item of its own (default_yield.csv): Pulses nes,confirmed,FC
+hemp,,,Faserhanf,,n_uptake,fresh,"fibre hemp: stems, seeds and leaves per kg of stems; the Ludemann item 'Hemp tow waste' (777) has generic fibre contents",confirmed,FC
+lentil,201,Lentils,,Beans and Pulses,ifa_crop_median,fresh,,confirmed,FC
+mango,571,"Mangoes, mangosteens, guavas",,,ifa_crop_median,fresh,,confirmed,FC
+mint,748,Peppermint,,,n_uptake,fresh,,confirmed,FC
+pearl_millet,79,Millet,,Millet,ifa_crop_median,fresh,,confirmed,FC
+pineapple,574,Pineapples,,,ifa_crop_median,fresh,"replaces the legacy rule N uptake = 2 % of the dry yield (legacy, undocumented)",confirmed,FC
+pomegranate,619,"Fruit, fresh nes",,,n_uptake,fresh,"no FAOSTAT item of its own (default_yield.csv): Fruit, fresh nes",confirmed,FC
+raspberry,547,Raspberries,,,ifa_crop_median,fresh,,confirmed,FC
+sesame_seed,289,Sesame seed,,Generic value for crops not indicated below,ifa_crop_median,fresh,,confirmed,FC
+turmeric,720,Ginger,,,n_uptake,fresh,"FAOSTAT item Ginger, as for the default yield (L23)",confirmed,FC

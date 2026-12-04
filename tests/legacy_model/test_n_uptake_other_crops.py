@@ -53,7 +53,7 @@ def test_ipcc_rows_in_use(name, n_ag, r_ag, dry):
 @pytest.mark.parametrize("crop, g_n_per_kg", [
     ("bellpepper", 2.165), ("blueberry", 1.04), ("pineapple", 1.03), ("grape", 3.175), ("mint", 11.425),
     ("cassava", 2.47 + 0.22 * 0.4 * 19.0), ("chick_pea", 27.32823088625 + 0.91 * 2.1 * 8.0),
-    ("pearl_millet", 22.9033333333333 + 0.90 * 1.4 * 7.0), ("cotton", 58.5 + 0.85 * 1.0 * 8.0),
+    ("pearl_millet", 22.9033333333333 + 0.90 * 1.4 * 7.0), ("cotton", 3.34 * 10.0 * 0.923 + 0.85 * 1.0 * 8.0),  # L84: N in the DM x dry mass of seed-cotton
     ("castor_beans", 14.4 + 0.85 * 1.0 * 8.0),
     ("flax", (45.0 + 82.0) / 45.0 * 10.0),  # GRUDAF Faserlein: 45 dt fibres 45 kg N, 15 dt seeds 82 kg N
     ("hemp", (30.0 + 110.0) / 100.0 * 10.0)])  # GRUDAF Faserhanf: 100 dt stems 30 kg N, 40 dt seeds/leaves 110 kg N

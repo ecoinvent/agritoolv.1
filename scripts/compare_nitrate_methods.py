@@ -4,15 +4,17 @@ without the crop residue N (decision L80). Decision L81: the balance is written 
 flooded (DC-1); for the perennial crops the balance has Mh / 1.2 (DC-2) and the tree N requirement (DC-3); Mh x corr_LU
 for all crops (DC-5). Decision L82: the balance is also written for the 13 perennial crops with nitrate_written_method =
 balance in data/tree_n_requirement.csv (DC-6, DC-8), SQCB for the other 17 and flooded rice; the default mineral N of the
-citrus crops (mineral_n_floor = yes) is at least the N uptake + tree N requirement (DC-7). Both methods are computed for
-every dataset.
+citrus crops (mineral_n_floor = yes) is at least the N uptake + tree N requirement (DC-7). Decision L84: the floor also
+for banana, coffee (arabica, robusta) and oil palm (SQCB still written); the crop x country pairs whose FAOSTAT yield is
+a protected-cultivation yield (yield_basis = protected in data/default_yield.csv) have no open-ground default yield and
+are skipped (counted in section 3). Both methods are computed for every dataset.
 
 Sections of the report (Markdown on stdout):
 1. Inputs of the coefficient for the regression cases: drainage-season rain and soil class shares.
 2. Regression cases: SQCB NO3 (ground + surface water) against the balance NO3, with the balance terms and the written
    method.
-3. Default datasets (crop x country of data/default_yield.csv, without GLO and the flooded crops, open ground, all
-   other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences;
+3. Default datasets (crop x country of data/default_yield.csv, without GLO, the flooded crops and the
+   protected-cultivation pairs (L84), open ground, all other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences;
    split by group (annual crops; perennial crops with the balance written: (a) sourced tree term, (b) citrus with the
    mineral N floor, asparagus and sugarcane; perennial crops with SQCB written, by column sqcb_reason (L83): (c)
    evaluated (olive and grape, DC-6), (d) pending (the 11 crops with a tree term of L83, and cranberry,
@@ -51,6 +53,7 @@ from models.atomicmass import N_TO_NO3_FACTOR  # noqa: E402
 from modelsSequence import ModelsSequence  # noqa: E402
 from defaultGeneration import DefaultValuesWrapper, DEFAULTS_VALUES_GENERATORS  # noqa: E402
 from defaultGeneration import MineralNitrogenDefaultGenerator, _ifa_n_per_kg_crop_median  # noqa: E402
+from defaultMatrixYieldPerCropCycle import is_protected  # noqa: E402
 from defaultTables import IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY, MINERAL_N_RULE_WITHOUT_IFA_RATE  # noqa: E402
 from defaultTables import N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP  # noqa: E402
 
@@ -224,7 +227,8 @@ def mh_row(crop, country):
 def default_datasets():
     countries = {r["country"] for r in dataloader.rows("faostat_country_mapping.csv")} - {"GLO"}
     pairs = sorted({(r["crop"], r["country"]) for r in dataloader.rows("default_yield.csv")
-                    if r["country"] in countries and not ricech4model.is_flooded(r["crop"])})
+                    if r["country"] in countries and not ricech4model.is_flooded(r["crop"])
+                    and not is_protected(r["crop"], r["country"])})
     out = []
     for crop, country in pairs:
         inputs = {"crop": crop, "country": country, "cultivation_type": "open_ground"}
@@ -256,6 +260,15 @@ def citrus_without_floor(inputs, output):
     return dict(out, sqcb_no3_without_floor=sqcb, balance_without_floor=balance["balance"],
                 balance_no3_without_floor=balance["nitrate_to_groundwater"] + balance["nitrate_to_surfacewater"],
                 nh3_without_floor=old["ammonia_total"], n2o_86f479b=old["N2o_air"])
+
+
+def protected_datasets():
+    """Crop x country pairs of the default datasets whose FAOSTAT yield is a protected-cultivation yield (decision L84):
+    no open-ground default yield, not run."""
+    countries = {r["country"] for r in dataloader.rows("faostat_country_mapping.csv")} - {"GLO"}
+    return sorted({(r["crop"], r["country"]) for r in dataloader.rows("default_yield.csv")
+                   if r["country"] in countries and not ricech4model.is_flooded(r["crop"])
+                   and is_protected(r["crop"], r["country"])})
 
 
 def flooded_datasets():
@@ -490,6 +503,9 @@ def section_defaults(rows, top):
     ratios = sorted(r["ratio"] for r in ok if r["ratio"] is not None)
     print("## 3. Default datasets\n")
     print("- datasets: %d (errors: %d)" % (len(rows), len(errors)))
+    protected = protected_datasets()
+    print("- skipped, protected-cultivation yield (L84; open ground needs the yield in the template): %d (%s)"
+          % (len(protected), ", ".join("%s %s" % pair for pair in protected)))
     if ratios:
         q = statistics.quantiles(ratios, n=4)
         print("- balance NO3 / SQCB NO3: median %.2f, quartiles %.2f-%.2f, range %.2f-%.2f (%d datasets with SQCB > 0)"
@@ -574,6 +590,9 @@ def section_moisture():
             source = "Ludemann 2023 '%s'" % row["ludemann_item"]
         else:
             dm, source = None, "GRUDAF 2009 Tab. 1 '%s'" % row["grudaf_crop"]
+        if row["n_content_basis"] == "dry_matter":
+            source += " (N in the dry matter x dry mass MD, L84)"
+            dm = md
         if dm is None or md is None:
             check = "no dry mass in the extracted table" if dm is None else "no Master Data product"
         else:

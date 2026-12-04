@@ -9,6 +9,9 @@ tool's product differs from the FAOSTAT item (tea: made tea vs green leaf), the 
 by faostat_kg_per_kg_product of the mapping.
 The mean is taken over the years that have a value; a country without any value gets no row
 (the tool then uses GLO). Crops mapped to no item keep the legacy default 0 (no default yield).
+Column yield_basis (decision L84): open_ground, or protected for the crop x country pairs whose FAOSTAT
+yield is a yield of protected cultivation; a judgement of FC, kept from the current data/default_yield.csv
+(the rows marked protected there stay protected, with the note of L84).
 
 Usage (repository root):
     python scripts/build_default_yield.py                                # FAOSTAT file in data/external_data/
@@ -33,7 +36,14 @@ PRODUCTION = ("5510", "t")
 AREA_HARVESTED = ("5312", "ha")
 N_YEARS = 4
 LEGACY_TAG = "legacy, undocumented, provisional"
-COLUMNS = ["crop", "country", "yield_kg_per_ha_crop_cycle", "years", "n_years", "faostat_item_code", "flags", "note"]
+COLUMNS = ["crop", "country", "yield_kg_per_ha_crop_cycle", "years", "n_years", "faostat_item_code", "flags",
+           "yield_basis", "note"]
+PROTECTED_NOTE = "FAOSTAT yield of protected cultivation (decision L84)"
+
+
+def protected_pairs():
+    """(crop, country) pairs with yield_basis = protected in the current data/default_yield.csv (decision L84)."""
+    return {(r["crop"], r["country"]) for r in dataloader.rows("default_yield.csv") if r["yield_basis"] == "protected"}
 
 
 def read_faostat(path, items, areas, world):
@@ -73,11 +83,12 @@ def build(faostat_csv):
     last = max(year for series in yields.values() for year in series)
     years = list(range(last - N_YEARS + 1, last + 1))
     label = "%d-%d" % (years[0], years[-1])
+    protected = protected_pairs()
     rows = []
     for crop in crops:
         if not crop["faostat_item_code"]:
             rows.append({"crop": crop["crop"], "country": "GLO", "yield_kg_per_ha_crop_cycle": 0.0, "years": "",
-                         "n_years": 0, "faostat_item_code": "", "flags": "",
+                         "n_years": 0, "faostat_item_code": "", "flags": "", "yield_basis": "open_ground",
                          "note": "no FAOSTAT item; 0 = no default yield, as in the legacy matrix; " + LEGACY_TAG})
             continue
         for country in countries:
@@ -96,11 +107,15 @@ def build(faostat_csv):
             factor = float(crop["faostat_kg_per_kg_product"] or 1.0)
             if factor != 1.0:
                 source += "FAOSTAT yield / %s (faostat_kg_per_kg_product); " % crop["faostat_kg_per_kg_product"]
+            note = (source + ("no value for " + ", ".join(missing) if missing else "")).rstrip("; ")
+            basis = "protected" if (crop["crop"], country["country"]) in protected else "open_ground"
+            if basis == "protected":
+                note = "; ".join(x for x in (note, PROTECTED_NOTE) if x)
             rows.append({"crop": crop["crop"], "country": country["country"],
                          "yield_kg_per_ha_crop_cycle": round(statistics.mean(v for v, _ in values) / factor, 3),
                          "years": label, "n_years": len(values), "faostat_item_code": crop["faostat_item_code"],
                          "flags": " ".join("%s:%d" % kv for kv in sorted(flags.items()) if kv[0]),
-                         "note": (source + ("no value for " + ", ".join(missing) if missing else "")).rstrip("; ")})
+                         "yield_basis": basis, "note": note})
     return rows
 
 
