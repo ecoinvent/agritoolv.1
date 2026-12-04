@@ -20,7 +20,8 @@ Status scale (score), the same for every dimension:
 - ``fallback`` (0.6): documented value of a wider scope (GLO row, IFA region median, all-crops map);
 - ``proxy`` (0.5): documented value of another crop, or a documented rule without data of the crop;
 - ``legacy`` (0.4): legacy, undocumented, provisional value;
-- ``warning`` (0.2): 0 with a warning at run time;
+- ``warning`` (0.2): 0 with a warning at run time (nitrate: a written balance that is negative, DC-4, not a missing
+  source);
 - ``missing`` (0.0): no default (0 without a warning, or the template must give the value);
 - ``n/a``: the dimension does not apply to the crop (excluded from the score).
 
@@ -825,6 +826,7 @@ D.dimensions.forEach(d=>{ const o=document.createElement("option"); o.value=d.ke
 const legend=document.getElementById("legend");
 Object.entries(COL).forEach(([k,c])=>{ const s=document.createElement("span"); s.innerHTML='<i style="background:'+c+'"></i>'+k+(D.scores[k]!==undefined?" ("+D.scores[k]+")":""); legend.appendChild(s); });
 { const s=document.createElement("span"); s.innerHTML='<i style="background:#888;background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 3px, transparent 3px 6px)"></i>greenhouse dataset'; legend.appendChild(s); }
+{ const s=document.createElement("span"); s.textContent='nitrate: warning = written balance negative (default mineral N below U + tree N requirement, DC-4), nitrate 0; not a missing source'; legend.appendChild(s); }
 let selected=null, rowSort={}, colSort={};
 function cellScore(c,g,dim){ const cell=D.cells[c+"|"+g]; if(dim==="__all") return cell.score; const s=cell.dims[dim].score; return s===null?null:s; }
 function render(){

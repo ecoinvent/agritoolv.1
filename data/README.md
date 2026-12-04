@@ -235,7 +235,9 @@ all-crops map); **proxy** (0.5) documented value of another crop, or a documente
 **legacy** (0.4) legacy, undocumented, provisional value; **warning** (0.2) 0 with a warning at run time; **missing**
 (0.0) no default (0 without a warning, or the template must give the value); **n/a** the dimension does not apply to
 the crop (only the orchard lifetime of the crops with `planting_amortised_over_lifetime` = no), left out of the score.
-Score of a cell = mean of its applicable dimensions.
+Score of a cell = mean of its applicable dimensions. For the dimension nitrate, **warning** means a written nitrogen
+balance that is negative (default mineral N below U + tree N requirement, DC-4 of L81, nitrate 0), not a missing
+source. The scale is proposed in L86 and signed by FC on merge.
 
 Regenerate after any change of a default table or generator, and commit the CSV with the change:
 
