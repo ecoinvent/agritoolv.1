@@ -186,5 +186,10 @@ work moves by push, fetch and pull requests, never by copying files.
 GitHub Actions (`.github/workflows/checks.yml`, O13) runs the first three checks on every pull
 request to `main` and on every push to `main`: the tests and `compare_regression.py` fail the run
 (the script exits 1 when a case differs from its snapshot), `review_status.py` is informational.
+It also runs `scripts\build_data_completeness.py --check` (L86), which fails when the committed
+`data/data_completeness.csv` differs from the rebuilt view, and uploads the page
+`docs/data_completeness.html` as the artifact `data-completeness`. After changing a default table
+or generator, rebuild the view with `.venv\Scripts\python scripts\build_data_completeness.py` and
+commit the CSV with the change.
 `check_master_data.py` stays a local check: the Master Data is not in the repository (O4), and
 the Master Data tests skip on GitHub because `AGRITOOL_MASTER_DATA_PATH` is not set there.
