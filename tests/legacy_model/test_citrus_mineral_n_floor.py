@@ -38,8 +38,9 @@ def _written_nitrate(crop, country):
     return model.last_written_method, written["nitrate_to_groundwater"] + written["nitrate_to_surfacewater"]
 
 
-def test_floor_crops_are_the_citrus_crops():
-    assert dataloader.mineral_n_floor_crops() == CITRUS
+def test_floor_crops_are_the_citrus_crops_and_the_crops_of_l84():
+    # L84: banana, coffee and oil palm also have the floor, SQCB still written for them (test_zero_balance_doses.py)
+    assert dataloader.mineral_n_floor_crops() == CITRUS | {"banana", "coffee_arabica", "coffee_robusta", "palmtree"}
     rows = {r["crop"]: r for r in dataloader.rows("tree_n_requirement.csv")}
     assert all(rows[c]["nitrate_written_method"] == "balance" for c in CITRUS)
 
@@ -52,7 +53,7 @@ def test_floor_raises_the_default(crop, country, old, new, uptake, tree):
     defaults = _defaults(crop=crop, country=country)
     assert MN.without_floor(defaults) == pytest.approx(old, abs=ABS)
     with pytest.warns(UserWarning, match=r"default mineral N raised to the N uptake \+ tree N requirement "
-                                         r"\(%.1f kg N; decision L82\)" % new):
+                                         r"\(%.1f kg N; decisions L82, L84\)" % new):
         assert defaults["nitrogen_from_mineral_fert"] == pytest.approx(new, abs=ABS)
     if uptake is not None:
         assert defaults["nitrogen_uptake_by_crop"] == pytest.approx(uptake, abs=ABS)
@@ -65,7 +66,7 @@ def test_floor_below_the_default_leaves_it_unchanged():
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         assert defaults["nitrogen_from_mineral_fert"] == pytest.approx(116.66, abs=ABS)
-    assert not [w for w in caught if "decision L82" in str(w.message)]
+    assert not [w for w in caught if "L82" in str(w.message)]
 
 
 def test_floor_follows_the_yield_and_crop_cycles():
@@ -82,8 +83,8 @@ def test_floor_never_changes_a_given_mineral_n():
     assert not caught
 
 
-@pytest.mark.parametrize("crop", ["apple", "pear", "olive", "wheat"])
-def test_no_floor_outside_the_citrus_crops(crop):
+@pytest.mark.parametrize("crop", ["apple", "pear", "olive", "wheat", "cocoa", "tea"])
+def test_no_floor_outside_the_floor_crops(crop):
     assert MN.floor(_defaults(crop=crop, country="ES")) is None
 
 

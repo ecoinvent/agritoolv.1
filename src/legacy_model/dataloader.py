@@ -311,8 +311,9 @@ def perennial_nitrate_written_methods():
 
 @lru_cache(maxsize=None)
 def mineral_n_floor_crops():
-    """Crops with mineral_n_floor = yes in ``tree_n_requirement.csv`` (decision L82, DC-7): their default mineral N is
-    at least the N uptake + the tree N requirement."""
+    """Crops with mineral_n_floor = yes in ``tree_n_requirement.csv`` (decision L82, DC-7: the citrus crops; decision
+    L84: banana, coffee_arabica, coffee_robusta, palmtree): their default mineral N is at least the N uptake + the tree N
+    requirement."""
     out = set()
     for row in rows(TREE_N_REQUIREMENT_TABLE):
         if row["mineral_n_floor"] not in ("yes", "no"):

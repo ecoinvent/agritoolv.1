@@ -9,7 +9,7 @@ from defaultMatrixSeed import NB_SEEDS_PER_PARTIAL_CROP_PER_COUNTRY, \
     NB_PLANTED_TREES_PER_PARTIAL_CROP_PER_COUNTRY, \
     NB_SEEDLINGS_PER_PARTIAL_CROP_PER_COUNTRY, PLANTING_MAPPING, SEED_MAPPING, legacy_crops
 from defaultMatrixTotalPesticides import TOTAL_PESTICIDES_PER_CROP_PER_COUNTRY
-from defaultMatrixYieldPerCropCycle import YIELD_PER_CROP_CYCLE_PER_CROP_PER_COUNTRY
+from defaultMatrixYieldPerCropCycle import default_yield
 from defaultTables import CLAY_CONTENT_PER_CROP_PER_COUNTRY, SOIL_CARBON_CONTENT_PER_CROP_PER_COUNTRY, \
     ROOTING_DEPTH_PER_CROP, FERT_N_RATIO_PER_COUNTRY, FERT_P_RATIO_PER_COUNTRY, FERT_K_RATIO_PER_COUNTRY, \
     MANURE_LIQUID_RATIO_PER_COUNTRY, MANURE_SOLID_RATIO_PER_COUNTRY, MANURE_LIQUID_N_FRACTION_PER_COUNTRY, \
@@ -22,7 +22,8 @@ from defaultTables import CLAY_CONTENT_PER_CROP_PER_COUNTRY, SOIL_CARBON_CONTENT
     SOIL_MINERALISATION_PER_CROP_PER_COUNTRY, EI_IRR_RATIO_TO_RIVER, EI_IRR_RATIO_TO_GROUNDWATER, EI_IRR_RATIO_TO_AIR, \
     N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP, N_UPTAKE_OF_TREE_RESIDUES_PER_CROP, LEGUME_CROPS, \
     N_UPTAKE_PER_KG_MAIN_PRODUCT_OTHER_CROPS, PK_PER_KG_MAIN_PRODUCT_PER_CROP, \
-    IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY, ORCHARD_LIFETIME_PER_CROP_PER_COUNTRY, \
+    IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY, IFA_MATCH_LEVEL_PER_CROP_PER_COUNTRY, IFA_N_CAP_PER_CROP, \
+    ORCHARD_LIFETIME_PER_CROP_PER_COUNTRY, \
     LEGACY_N_UPTAKE_PER_CROP_PER_COUNTRY, MINERAL_N_RULE_WITHOUT_IFA_RATE, RAINFALL_EROSIVITY_PER_CROP_PER_COUNTRY,     SUPPORT_PRACTICE_FACTOR_PER_CROP_PER_COUNTRY, \
     WET_CLIMATE_SHARE_PER_CROP_PER_COUNTRY, MEDITERRANEAN_CLIMATE_SHARE_PER_CROP_PER_COUNTRY
 from directMappingEnums import PlasticDisposal, Plantprotection, Soilcultivation, \
@@ -423,6 +424,20 @@ class SeedQuantitiesDefaultGenerator(object):
         return {crop: generators[value_field]}
 
 
+class DefaultYieldGenerator(object):
+    """Default yield per crop cycle, kg/ha: the FAOSTAT yield of data/default_yield.csv (decisions L23, L24), the GLO
+    row when the country has none. Decision L84: where the FAOSTAT yield is a protected-cultivation yield (yield_basis
+    = protected), it is the default of the greenhouse datasets only; an open-ground dataset must give its yield in the
+    template."""
+    def generateDefault(self, field, generators):
+        value, basis = default_yield(generators["crop"], generators["country"])
+        if basis == "protected" and generators["cultivation_type"] == "open_ground":
+            raise ValueError("no open-ground default yield for %s in %s: the FAOSTAT yield is a protected-cultivation "
+                             "yield (decision L84); give the yield in the template"
+                             % (generators["crop"], generators["country"]))
+        return value
+
+
 class CropCountryMatrixLookupDefaultGenerator(object):
     def __init__(self, table):
         self._table = table
@@ -525,26 +540,55 @@ class NitrogenUptakeGenerator(object):
 
 
 @lru_cache(maxsize=None)
-def _level2_reference(crop, country, nutrient):
-    """Nutrient need and manure of the crop and country at the default yield with the default manure, the reference
+def _level2_reference(crop, country, nutrient, reference_yield):
+    """Nutrient need and manure of the crop and country at the reference yield with the default manure, the reference
     of the level 2 factors (decisions L33, L34): (N need, organic N) for "n", (P2O5 or K2O need, P2O5 or K2O of the
     manure) for "p2o5" and "k2o", kg/(ha and crop cycle); see MineralNitrogenDefaultGenerator.need and
     MineralPhosphorusPotassiumDefaultGenerator.balance. One reference per nutrient: the default manure of the crops
-    without level 1 coefficients follows their level 2 mineral N (decision L40)."""
-    reference = DefaultValuesWrapper({"crop": crop, "country": country}, DEFAULTS_VALUES_GENERATORS)
+    without level 1 coefficients follows their level 2 mineral N (decision L40). Reference yield: see
+    _level2_reference_yield."""
+    reference = DefaultValuesWrapper({"crop": crop, "country": country,
+                                      "yield_main_product_per_crop_cycle": reference_yield}, DEFAULTS_VALUES_GENERATORS)
     if nutrient == "n":
         return MineralNitrogenDefaultGenerator.need(reference)
     return MineralPhosphorusPotassiumDefaultGenerator.balance(reference, nutrient)
 
 
-def _level2(crop, country, nutrient, need, manure):
-    """Level 2 mineral fertiliser (WFLDB Guidelines v3.0 section 3.6.1, decisions L33, L34), None without an IFA rate:
-    the level 1 nutrient input is corrected with k = (IFA rate + manure) / need at the reference (default yield and
-    default manure), mineral fertiliser = max(0, k x need - manure). At the reference it equals the IFA rate."""
+def _level2_reference_yield(generators):
+    """Yield of the level 2 reference, kg/(ha and crop cycle): the FAOSTAT default yield of the crop and country
+    (decisions L33, L34); the yield of the dataset for an open-ground dataset where the FAOSTAT yield is a
+    protected-cultivation yield (decision L84), so that its default mineral fertiliser is the IFA rate (with the
+    default manure)."""
+    value, basis = default_yield(generators["crop"], generators["country"])
+    if basis == "protected" and generators["cultivation_type"] == "open_ground":
+        return generators["yield_main_product_per_crop_cycle"]
+    return value
+
+
+def _ifa_rate(crop, country, nutrient):
+    """IFA rate of the crop and country, kg/(ha and crop cycle), None without one (decisions L33, L34, L37, L53).
+    Decision L84: for the crops with ifa_n_cap = exact_crop_median in n_uptake_crop_parameters.csv (sweetcorn), the N
+    rate of a country whose IFA match is not exact is at most the median N per kg of default yield over the countries
+    with an exact match (_ifa_n_per_kg_exact_median) x the default yield of the country; P2O5 and K2O unchanged."""
     ifa = IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY.get(crop, {}).get(country, {}).get(nutrient)
+    if ifa is None or nutrient != "n" or IFA_N_CAP_PER_CROP.get(crop) != "exact_crop_median" \
+            or IFA_MATCH_LEVEL_PER_CROP_PER_COUNTRY[crop][country] == "exact":
+        return ifa
+    n_per_kg = _ifa_n_per_kg_exact_median(crop)
+    if n_per_kg is None:
+        return ifa
+    return min(ifa, n_per_kg * default_yield(crop, country)[0])
+
+
+def _level2(generators, nutrient, need, manure):
+    """Level 2 mineral fertiliser (WFLDB Guidelines v3.0 section 3.6.1, decisions L33, L34), None without an IFA rate:
+    the level 1 nutrient input is corrected with k = (IFA rate + manure) / need at the reference (reference yield and
+    default manure), mineral fertiliser = max(0, k x need - manure). At the reference it equals the IFA rate."""
+    crop, country = generators["crop"], generators["country"]
+    ifa = _ifa_rate(crop, country, nutrient)
     if ifa is None:
         return None
-    need_reference, manure_reference = _level2_reference(crop, country, nutrient)
+    need_reference, manure_reference = _level2_reference(crop, country, nutrient, _level2_reference_yield(generators))
     if not need_reference:
         return None
     k = (ifa + manure_reference) / need_reference
@@ -557,9 +601,22 @@ def _ifa_n_per_kg_crop_median(crop):
     main product (decision L57); None without such a country."""
     ratios = []
     for country, rates in IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY.get(crop, {}).items():
-        default_yield = _level2_reference(crop, country, "n")[0]
-        if rates.get("n") is not None and default_yield:
-            ratios.append(rates["n"] / default_yield)
+        reference_yield = default_yield(crop, country)[0]
+        if rates.get("n") is not None and reference_yield:
+            ratios.append(rates["n"] / reference_yield)
+    return statistics.median(ratios) if ratios else None
+
+
+@lru_cache(maxsize=None)
+def _ifa_n_per_kg_exact_median(crop):
+    """Median over the countries whose IFA N rate of the crop is an exact match (IFA_MATCH_LEVEL_PER_CROP_PER_COUNTRY)
+    of the rate / default yield, kg N per kg of main product (decision L84); None without such a country."""
+    ratios = []
+    for country, rates in IFA_MINERAL_FERTILISER_PER_CROP_PER_COUNTRY.get(crop, {}).items():
+        reference_yield = default_yield(crop, country)[0]
+        if IFA_MATCH_LEVEL_PER_CROP_PER_COUNTRY[crop][country] == "exact" and rates.get("n") is not None \
+                and reference_yield:
+            ratios.append(rates["n"] / reference_yield)
     return statistics.median(ratios) if ratios else None
 
 
@@ -571,22 +628,23 @@ class MineralNitrogenDefaultGenerator(object):
     L34), else the rule of MINERAL_N_RULE_WITHOUT_IFA_RATE (decision L57, see without_ifa_rate).
 
     Floor (decision L82, DC-7): for the crops with mineral_n_floor = yes in data/tree_n_requirement.csv (the five citrus
-    crops) the default is max(that value, N uptake + tree N requirement), see floor. Only the default: a mineral N
+    crops; decision L84: banana, coffee_arabica, coffee_robusta, palmtree) the default is max(that value, N uptake +
+    tree N requirement), see floor. Only the default: a mineral N
     given in the template is never changed."""
     def generateDefault(self, field, generators):
         value = self.without_floor(generators)
         floor = self.floor(generators)
         if floor is not None and floor > value:
             warnings.warn("Crop '%s': default mineral N raised to the N uptake + tree N requirement (%.1f kg N; "
-                          "decision L82)" % (generators["crop"], floor))
+                          "decisions L82, L84)" % (generators["crop"], floor))
             return floor
         return value
 
     @classmethod
     def without_floor(cls, generators):
-        """Default mineral N of decisions L28, L33, L34 and L57, before the floor of decision L82."""
+        """Default mineral N of decisions L28, L33, L34, L57 and L84, before the floor of decisions L82 and L84."""
         need, organic_n = cls.need(generators)
-        level2 = _level2(generators["crop"], generators["country"], "n", need, organic_n)
+        level2 = _level2(generators, "n", need, organic_n)
         if level2 is not None:
             return level2
         if generators["crop"] in N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP:
@@ -600,7 +658,8 @@ class MineralNitrogenDefaultGenerator(object):
         (default: the rule of decision L32, with the N of the tree residues); tree N requirement: decision L81, DC-3
         (nitratebalance.tree_n_requirement); both at the yield of the dataset, per crop cycle. The manure is not
         subtracted. Reason: the generic IFA rate of the citrus crops leaves the nitrogen balance of most default
-        citrus datasets negative (WFLDB Guidelines v3.0 section 3.6.1, level 1: the N input covers the N need)."""
+        citrus datasets negative (WFLDB Guidelines v3.0 section 3.6.1, level 1: the N input covers the N need); the
+        same for banana, coffee and oil palm (decision L84, SQCB still written for them)."""
         crop = generators["crop"]
         if crop not in dataloader.mineral_n_floor_crops():
             return None
@@ -668,8 +727,7 @@ class ManureDefaultGenerator(object):
         mineral_share = dataloader.param("mineral_n_share_of_n_uptake")
         if generators["crop"] in N_UPTAKE_PER_KG_MAIN_PRODUCT_PER_CROP:
             return (1.0 - mineral_share) * generators["nitrogen_uptake_by_crop"]
-        mineral_n = _level2(generators["crop"], generators["country"], "n",
-                            *MineralNitrogenDefaultGenerator.need(generators))
+        mineral_n = _level2(generators, "n", *MineralNitrogenDefaultGenerator.need(generators))
         if mineral_n is None:
             mineral_n = MineralNitrogenDefaultGenerator.without_ifa_rate(generators)
         return (1.0 - mineral_share) / mineral_share * mineral_n
@@ -687,7 +745,7 @@ class MineralPhosphorusPotassiumDefaultGenerator(object):
 
     def generateDefault(self, field, generators):
         need, manure = self.balance(generators, self._nutrient)
-        level2 = _level2(generators["crop"], generators["country"], self._nutrient, need, manure)
+        level2 = _level2(generators, self._nutrient, need, manure)
         if level2 is not None:
             return level2
         if generators["crop"] in PK_PER_KG_MAIN_PRODUCT_PER_CROP:
@@ -803,8 +861,7 @@ DEFAULTS_VALUES_GENERATORS = {
     "precipitation_per_crop_cycle": PerCropCyclePrecipitationDefaultGenerator(),
     "water_use_total": WaterUseDefaultGenerator(),
     # FAOSTAT yield is per area harvested, i.e. per crop cycle (decision L24)
-    "yield_main_product_per_crop_cycle": CropCountryMatrixLookupDefaultGenerator(
-        YIELD_PER_CROP_CYCLE_PER_CROP_PER_COUNTRY),
+    "yield_main_product_per_crop_cycle": DefaultYieldGenerator(),
     "yield_main_product_per_year": PerYearYieldDefaultGenerator(),
     "yield_main_product_dry_per_crop_cycle": DryYieldGenerator(),
     "pest_horticultural_oil": SimpleValueDefaultGenerator(0.0),
