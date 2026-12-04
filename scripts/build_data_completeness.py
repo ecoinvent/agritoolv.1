@@ -622,6 +622,12 @@ FUNCTIONS = {
 
 # --- build -----------------------------------------------------------------------------------------------------------
 
+#: planting inputs of the Inputs tab -> sowing field of _planting_field: "Seed" only for the sown crops,
+#: "Seedlings" only for SEEDLINGS_BASED_CROPS, "Planted trees" only for TREE_BASED_CROPS (for a tree or seedling crop
+#: seed_quantities holds the planting quantity, not kg of seed)
+PLANTING_INPUTS = {"seed_quantities": "seeds", "nb_seedlings": "nb_seedlings", "nb_planted_trees": "nb_planted_trees"}
+
+
 def run_default_dataset(crop, country):
     """(inputs used, emissions {key: [per ha, per kg]}, error, warnings, cultivation type, default values) of the
     default dataset of a crop and country."""
@@ -636,6 +642,8 @@ def run_default_dataset(crop, country):
             defaults = sequence.allInputs
             output = sequence.executeSequence()
             for key, label, unit, source in VALUE_KEYS:
+                if key in PLANTING_INPUTS and PLANTING_INPUTS[key] != _planting_field(crop)[0]:
+                    continue  # one planting row per crop: seeds, seedlings or trees (TREE/SEEDLINGS_BASED_CROPS)
                 try:
                     values[key] = _fmt(defaults[key])
                 except KeyError:  # the input does not apply to the crop (no planting, no orchard)
