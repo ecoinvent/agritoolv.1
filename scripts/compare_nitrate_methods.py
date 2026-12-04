@@ -15,7 +15,7 @@ Sections of the report (Markdown on stdout):
    other inputs default): median and range of balance NO3 / SQCB NO3, share of zero leaching, the largest differences;
    split by group (annual crops; perennial crops with the balance written: (a) sourced tree term, (b) citrus with the
    mineral N floor, asparagus and sugarcane; perennial crops with SQCB written, by column sqcb_reason (L83): (c)
-   evaluated (olive and grape, DC-6), (d) pending (the 11 crops with a tree term proposed in L83, and cranberry,
+   evaluated (olive and grape, DC-6), (d) pending (the 11 crops with a tree term of L83, and cranberry,
    pomegranate and mulberry without a source); flooded rice, not run; groups taken from data/tree_n_requirement.csv) with ratio statistics, the
    datasets whose SQCB NO3-N is above the N surplus (balance), the written nitrate and zeros by cause; split by
    temperature factor f_climate = 1 and < 1 and at 0.95; distributions of the inputs of Mh

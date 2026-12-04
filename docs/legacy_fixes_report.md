@@ -4074,7 +4074,7 @@ requirement, the N surplus is Mh + available organic N + N_som - the gaseous los
 
 The 0 rows without a source of 11 crops in `data/tree_n_requirement.csv` (DC-3 of L81) are replaced by values from the
 documents supplied by FC on 2026-12-04 (`Literature/`, registered in `data/sources.csv`). 12 rows (coffee arabica and
-robusta), status proposed until FC signs them in the pull request, `no_source_warning` no. `nitrate_written_method`
+robusta), signed by FC on 2026-12-04 in the pull request, `no_source_warning` no. `nitrate_written_method`
 stays sqcb for all of them: the term is used in the balance computed next to SQCB, not written (DC-6 is re-evaluated
 later). No change to the model code, to the default N uptake U, to SQCB or to the regression snapshots.
 
@@ -4124,7 +4124,7 @@ The groups of the perennial crops written with SQCB are taken from a new column 
 `data/tree_n_requirement.csv` (evaluated or pending; empty for the crops written with the balance), not from lists of
 crops: (c) evaluated = olive and grape (SQCB chosen in DC-6 of L82); (d) pending = the 11 crops of this decision and
 cranberry, pomegranate and mulberry (0 without a source). Without the column the 11 crops, now with a sourced term and
-`no_source_warning` no, would have moved from (d) to (c). The column is signed by FC with the 12 rows.
+`no_source_warning` no, would have moved from (d) to (c). The column is signed by FC with the 12 rows (2026-12-04).
 
 ### Default datasets of group (d)
 

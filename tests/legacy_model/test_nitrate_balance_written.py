@@ -2,7 +2,7 @@
 requirement (DC-3) for the perennial crops, zeros with a warning (DC-4), livestock-unit correction of Mh (DC-5).
 Decision L82: balance written for 13 perennial crops, chosen in column nitrate_written_method of
 data/tree_n_requirement.csv (DC-6, DC-8); DC-4 warning active for them (DC-9). The citrus floor (DC-7) is tested in
-test_citrus_mineral_n_floor.py. Decision L83: sourced tree N requirement for 11 crops (12 rows proposed, SQCB still
+test_citrus_mineral_n_floor.py. Decision L83: sourced tree N requirement for 11 crops (12 rows signed by FC 2026-12-04, SQCB still
 written; expected values at the default yields of data/default_yield.csv from the brief of FC, 2026-12-04, banana
 3.0 kg N/t chosen by FC).
 
@@ -168,12 +168,8 @@ def test_tree_table_covers_the_perennial_crops_and_is_signed():
                   if r["planting_amortised_over_lifetime"] == "yes"}
     rows = dataloader.rows("tree_n_requirement.csv")
     assert {r["crop"] for r in rows} == perennials and len(rows) == 30
-    proposed = {c for c, *_ in L83_CASES}     # L83: proposed until FC signs them in the pull request
     for row in rows:
-        if row["crop"] in proposed:
-            assert row["status"] == "proposed" and row["reviewed_by"] == "", row["crop"]
-        else:
-            assert row["status"] == "signed" and row["reviewed_by"] == "FC", row["crop"]
+        assert row["status"] == "signed" and row["reviewed_by"] == "FC", row["crop"]
         if float(row["tree_n_requirement"]) > 0.0:
             assert row["source"] and row["no_source_warning"] == "no", row["crop"]
         else:

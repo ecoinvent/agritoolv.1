@@ -147,7 +147,7 @@ def written_method(crop, rice_water_regime):
     DC-6): "balance" for the crops with a sourced tree N requirement (apple, pear, apricot, peach, almond and the five
     citrus crops) and for the crops with no missing term (asparagus and sugarcane: residues or whole plant already in
     the N uptake, L28); "sqcb" for the other perennial crops (nitrate_written_method = sqcb: olive and grape, the 11
-    crops with a tree N requirement proposed in L83 and kept as a balance check, cranberry, pomegranate and mulberry
+    crops with a tree N requirement of L83 kept as a balance check, cranberry, pomegranate and mulberry
     whose tree N requirement is 0 without a source). Annual crops that are not flooded (crop_type annual, flooded no): "balance".
 
     Reason (DC-1): for the annual crops the balance has a mass constraint that SQCB lacks (in the default datasets the
