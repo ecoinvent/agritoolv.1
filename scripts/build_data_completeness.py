@@ -696,11 +696,19 @@ def csv_text(rows):
     return out.getvalue()
 
 
+def country_names():
+    """{tool country code: short name}: faostat_area of faostat_country_mapping.csv before ";" and " (" (China;
+    mainland -> China, Netherlands (Kingdom of the) -> Netherlands)."""
+    return {row["country"]: row["faostat_area"].split(";")[0].split(" (")[0]
+            for row in dataloader.rows("faostat_country_mapping.csv")}
+
+
 def html_text(cells, crops, countries, ctx):
     payload = {
         "crops": [{"crop": c, "type": ctx.crop_types[c]["crop_type"], "flooded": ctx.crop_types[c]["flooded"]}
                   for c in crops],
         "countries": countries,
+        "country_names": country_names(),
         "dimensions": [{"key": k, "label": l, "table": t} for k, l, t in DIMENSIONS],
         "value_keys": [{"key": k, "label": l, "unit": u, "source": src} for k, l, u, src in VALUE_KEYS],
         "emission_keys": [{"key": k, "label": l, "unit": u} for k, l, u in EMISSION_KEYS],
@@ -760,11 +768,14 @@ HTML = r"""<!DOCTYPE html>
   .legend { display:flex; gap:10px; flex-wrap:wrap; }
   .legend span { display:inline-flex; align-items:center; gap:4px; color:var(--muted); }
   .legend i { width:14px; height:14px; border-radius:3px; display:inline-block; border:1px solid rgba(0,0,0,.08); }
-  main { display:grid; grid-template-columns: 1fr 380px; height: calc(100vh - 62px); }
+  main { display:grid; grid-template-columns: 1fr 6px var(--panel-w, 420px); height: calc(100vh - 62px); }
+  #splitter { cursor:col-resize; background:var(--line); }
+  #splitter:hover, body.dragging #splitter { background:#c7c7cc; }
+  body.dragging { cursor:col-resize; user-select:none; }
   #grid { overflow:auto; padding:8px 0 20px 8px; }
   table { border-collapse:collapse; }
   th, td { padding:0; }
-  th.col { writing-mode: vertical-rl; transform: rotate(180deg); font-weight:500; color:var(--muted); font-size:11px; padding:4px 0; height:46px; text-align:left; cursor:pointer; }
+  th.col { writing-mode: vertical-rl; transform: rotate(180deg); font-weight:500; color:var(--muted); font-size:11px; padding:4px 0; height:120px; white-space:nowrap; text-align:left; cursor:pointer; }
   th.row { text-align:right; padding-right:8px; font-weight:500; color:var(--muted); font-size:11px; white-space:nowrap; cursor:pointer; position:sticky; left:0; background:#fff; }
   th.row small { color:#b0b0b5; }
   td.cell { width:18px; height:18px; border:1px solid #fff; cursor:pointer; }
@@ -784,11 +795,12 @@ HTML = r"""<!DOCTYPE html>
   aside h3 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:16px 0 4px; }
   table.vals { width:100%; border-collapse:collapse; font-size:12px; }
   table.vals td { padding:3px 4px; border-top:1px solid var(--line); vertical-align:top; }
-  table.vals td:last-child { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  table.vals td.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   table.vals td.u { color:var(--muted); text-align:right; width:70px; white-space:nowrap; }
-  table.vals td.src { color:var(--muted); font-size:11px; }
+  table.vals td.src { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
   table.vals th { font-size:11px; color:var(--muted); font-weight:500; text-align:right; padding:2px 4px; }
-  table.vals th:first-child { text-align:left; }
+  table.vals th:first-child, table.vals th.l { text-align:left; }
+  table.vals td.src b { color:#3a3a3c; font-weight:600; }
   .err { background:#fde8e4; border:1px solid #e0623d; padding:6px 8px; border-radius:5px; margin:8px 0; }
   .note { color:var(--muted); font-size:11px; margin:2px 0; }
   .tabs { display:flex; gap:4px; margin:10px 0 0; }
@@ -810,6 +822,7 @@ HTML = r"""<!DOCTYPE html>
 </header>
 <main>
   <div id="grid"></div>
+  <div id="splitter" title="drag to resize the panel"></div>
   <aside id="panel"><h2>Click a cell</h2><div class="sub">Hover shows the overall score; the panel lists the twelve dimensions with their status and the table they come from.</div><div class="stats" id="stats"></div></aside>
 </main>
 <script>
@@ -828,6 +841,8 @@ Object.entries(COL).forEach(([k,c])=>{ const s=document.createElement("span"); s
 { const s=document.createElement("span"); s.innerHTML='<i style="background:#888;background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.55) 0 3px, transparent 3px 6px)"></i>greenhouse dataset'; legend.appendChild(s); }
 { const s=document.createElement("span"); s.textContent='nitrate: warning = written balance negative (default mineral N below U + tree N requirement, DC-4), nitrate 0; not a missing source'; legend.appendChild(s); }
 let selected=null, rowSort={}, colSort={};
+const cname=g=>(D.country_names[g]||g)+" ("+g+")";
+const ctypeText=c=>{ const x=D.crops.find(r=>r.crop===c); return x?x.type+(x.flooded==="yes"?", flooded":""):""; };
 function cellScore(c,g,dim){ const cell=D.cells[c+"|"+g]; if(dim==="__all") return cell.score; const s=cell.dims[dim].score; return s===null?null:s; }
 function render(){
   const dim=dimSel.value, type=ctype.value, filt=q.value.trim().toLowerCase();
@@ -836,15 +851,15 @@ function render(){
   const avgRow=c=>{ const v=countries.map(g=>cellScore(c.crop,g,dim)).filter(x=>x!==null); return v.length?v.reduce((a,b)=>a+b,0)/v.length:-1; };
   const avgCol=g=>{ const v=crops.map(c=>cellScore(c.crop,g,dim)).filter(x=>x!==null); return v.length?v.reduce((a,b)=>a+b,0)/v.length:-1; };
   if(sortSel.value==="score"){ crops.sort((a,b)=>avgRow(a)-avgRow(b)); countries.sort((a,b)=>avgCol(a)-avgCol(b)); }
-  let h='<table><thead><tr><th class="corner"></th>'+countries.map(g=>'<th class="col" title="mean '+avgCol(g).toFixed(2)+'">'+g+'</th>').join("")+'<th class="col">mean</th></tr></thead><tbody>';
+  let h='<table><thead><tr><th class="corner"></th>'+countries.map(g=>'<th class="col" title="'+cname(g)+': mean '+avgCol(g).toFixed(2)+'">'+cname(g)+'</th>').join("")+'<th class="col">mean</th></tr></thead><tbody>';
   crops.forEach(c=>{
-    h+='<tr><th class="row">'+c.crop+' <small>'+c.type[0]+'</small></th>';
+    h+='<tr><th class="row">'+c.crop+' <small>'+c.type+'</small></th>';
     countries.forEach(g=>{
       const cell=D.cells[c.crop+"|"+g]; const s=cellScore(c.crop,g,dim);
       const col=dim==="__all"?colorScore(s):COL[cell.dims[dim].status];
       const sel=selected&&selected[0]===c.crop&&selected[1]===g?" sel":"";
       const gh=cell.cultivation!=="open_ground"?' gh':'';
-      h+='<td class="cell'+sel+gh+'" style="background:'+col+'" data-c="'+c.crop+'" data-g="'+g+'" title="'+c.crop+' '+g+': '+(dim==="__all"?cell.score.toFixed(2):cell.dims[dim].status)+(gh?' (greenhouse)':'')+'"></td>';
+      h+='<td class="cell'+sel+gh+'" style="background:'+col+'" data-c="'+c.crop+'" data-g="'+g+'" title="'+c.crop+' - '+cname(g)+': '+(dim==="__all"?cell.score.toFixed(2):cell.dims[dim].status)+(gh?' (greenhouse)':'')+'"></td>';
     });
     const m=avgRow(c); h+='<td class="cell" style="background:'+(m<0?COL["n/a"]:colorScore(m))+'" title="mean '+m.toFixed(2)+'"></td></tr>';
   });
@@ -858,18 +873,18 @@ function fmtN(v){ if(v===0) return "0"; const a=Math.abs(v); if(a>=1000) return 
 function showPanel(){
   if(!selected) return;
   const [c,g]=selected, cell=D.cells[c+"|"+g];
-  let h='<h2>'+c+' - '+g+'</h2><div class="sub">overall score '+cell.score.toFixed(2)+' - default dataset: '+(cell.cultivation==="open_ground"?"open ground":"<b>greenhouse, soil-based</b> (protected-cultivation yield, L84)")+', every input at its default</div>';
+  let h='<h2>'+c+' ('+ctypeText(c)+') - '+cname(g)+'</h2><div class="sub">overall score '+cell.score.toFixed(2)+' - default dataset: '+(cell.cultivation==="open_ground"?"open ground":"<b>greenhouse, soil-based</b> (protected-cultivation yield, L84)")+', every input at its default</div>';
   h+='<div class="tabs">'+[["sources","Sources"],["values","Inputs used"],["emissions","Emissions"]].map(([k,l])=>'<button class="'+(tab===k?"on":"")+'" data-tab="'+k+'">'+l+'</button>').join("")+'</div>';
   if(cell.error) h+='<div class="err">Default dataset not computed: '+cell.error+'</div>';
   if(tab==="sources"){
     D.dimensions.forEach(d=>{ const x=cell.dims[d.key]; h+='<div class="dim"><i style="background:'+COL[x.status]+'"></i><div><b>'+d.label+'</b> <span class="st">'+x.status+'</span><div class="dt">'+(x.detail||"")+'</div><div class="tb">'+d.table+'</div></div></div>'; });
   } else if(tab==="values"){
-    h+='<h3>Inputs used by the model (per ha and crop cycle unless stated)</h3><table class="vals">';
-    D.value_keys.forEach(k=>{ if(cell.values[k.key]!==undefined){ const dim=cell.dims[k.source]; const src=dim?dim.detail+' ['+dim.status+']':k.source; h+='<tr><td>'+k.label+'<div class="src">'+src+'</div></td><td class="u">'+k.unit+'</td><td>'+cell.values[k.key]+'</td></tr>'; } });
+    h+='<h3>Inputs used by the model (per ha and crop cycle unless stated)</h3><table class="vals"><tr><th>input</th><th>unit</th><th>value</th><th class="l">source</th></tr>';
+    D.value_keys.forEach(k=>{ if(cell.values[k.key]!==undefined){ const dim=cell.dims[k.source]; const src=dim?(dim.detail||"")+' [<b>'+dim.status+'</b>]':k.source; h+='<tr><td>'+k.label+'</td><td class="u">'+k.unit+'</td><td class="n">'+cell.values[k.key]+'</td><td class="src">'+src+'</td></tr>'; } });
     h+='</table>';
   } else {
     h+='<h3>Field emissions written (yield '+fmtN(cell.emissions._yield||0)+' kg/ha)</h3><table class="vals"><tr><th>flow</th><th>per ha and cycle</th><th>per kg product</th></tr>';
-    D.emission_keys.forEach(k=>{ const v=cell.emissions[k.key]; if(v!==undefined) h+='<tr><td>'+k.label+' <span class="src">'+k.unit+'</span></td><td>'+fmtN(v[0])+'</td><td>'+(v[1]===null?'-':fmtN(v[1]))+'</td></tr>'; });
+    D.emission_keys.forEach(k=>{ const v=cell.emissions[k.key]; if(v!==undefined) h+='<tr><td>'+k.label+' <span class="src">'+k.unit+'</span></td><td class="n">'+fmtN(v[0])+'</td><td class="n">'+(v[1]===null?'-':fmtN(v[1]))+'</td></tr>'; });
     h+='</table>';
   }
   if(cell.notes&&cell.notes.length){ h+='<h3>Warnings of the run</h3>'+cell.notes.map(n=>'<div class="note">'+n+'</div>').join(""); }
@@ -884,6 +899,10 @@ function showStats(crops,countries,dim){
   h+='</table>';
   const st=document.getElementById("stats"); if(st) st.innerHTML=h; else { const p=document.getElementById("panel"); const d=document.createElement("div"); d.className="stats"; d.id="stats"; d.innerHTML=h; p.appendChild(d); }
 }
+{ const splitter=document.getElementById("splitter"); let dragging=false;
+  splitter.addEventListener("mousedown",e=>{ dragging=true; document.body.classList.add("dragging"); e.preventDefault(); });
+  window.addEventListener("mousemove",e=>{ if(!dragging) return; const w=Math.min(Math.max(window.innerWidth-e.clientX,300),window.innerWidth-300); document.querySelector("main").style.setProperty("--panel-w",w+"px"); });
+  window.addEventListener("mouseup",()=>{ if(dragging){ dragging=false; document.body.classList.remove("dragging"); } }); }
 [dimSel,ctype,sortSel].forEach(e=>e.addEventListener("change",render)); q.addEventListener("input",render);
 render();
 </script>
