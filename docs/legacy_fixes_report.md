@@ -4318,3 +4318,100 @@ apple_FR, wheat_IT and rice_IN: all outputs unchanged (`scripts/compare_regressi
 (1) the floor for all 11 perennial crops with a tree term of L83 (4 zeros left, but the floor is above the documented doses: cocoa WFLDB L3 CI 30, GH 0, ID 66 against U + tree ~115; coconut ID 45 against 112; tea KE 82 and LK 62 (L1) against 442 and 237; tea TR 670); the crop-specific FUBC exact median per t for these crops (46 zeros left); WFLDB L3 doses (21 datasets only). Pineapple, cocoa, coconut, tea and cashew keep their defaults: their zeros are structural (gross litter term as uptake, litter N not an input; Mh / 1.2 is an arable value). (2) Protected yields: floor = N uptake (up to 1321 kg N/ha; WFLDB TomatoNL is a greenhouse dataset, 1025 kg N at 483 t); a proxy open-field yield (median of the other countries: no source); removing the 30 yields (would also remove the greenhouse default). Red and white cabbage NZ and RU are not protected cultivation (36-76 t/ha): zero balance kept with the DC-4 warning. (3) Cotton: floor = N uptake (up to 314 kg N/ha); the Tier 1 fresh content 58.5 kg N/t (mean of IFA 2020 4.75 % and FAO 2020 6.4 % N in fresh seed cotton) kept. (4) Sweet corn: 14.3 kg N/t x yield in every country without an exact rate (raises FR 76 -> 297, US 197 -> 262 against WFLDB L3 US 100 at 13.9 t); the median of WFLDB L3 per t (7.7 kg N/t). Not changed: sugar beet (exact FUBC rates close to WFLDB L3: FR 85 / 103, DE 95 / 150, US 118 / 190; floor = U ~270 rejected), cassava GH, apple, mandarin and lemon CN (FUBC 9 subgroup), tea CN (exact FUBC 9 rate over 2.99 Mha; WFLDB L3 35 is below U + tree 193), almond US.
 
 Open: the written method of banana, coffee and oil palm (L85).
+
+## 70. Nitrate of the nitrogen balance written for 7 more perennial crops (decision L85, 2026-12-04)
+
+DC-6 of L82 re-evaluated for the 14 perennial crops (15 rows) with `sqcb_reason` pending after L83 and L84 (brief of
+FC, 2026-12-04). Changes in `data/tree_n_requirement.csv` (12 rows, proposed until FC signs them in the pull request):
+
+| Crops | `nitrate_written_method` | `sqcb_reason` | Report group |
+|---|---|---|---|
+| banana, coffee_arabica, coffee_robusta, palmtree | sqcb -> balance | pending -> empty | (d) -> (b) (floor of L84) |
+| mango, raspberry, blueberry | sqcb -> balance | pending -> empty | (d) -> (a) |
+| pineapple, cocoa, coconut, tea, cashew | sqcb | pending -> evaluated | (d) -> (c) |
+| cranberry, pomegranate, mulberry | sqcb | pending (unchanged) | (d) |
+
+20 perennial crops are now written with the balance (13 of L82 and 7 of L85). The model code is unchanged
+(`nitratebalance.written_method` reads the column); only the docstrings follow.
+
+### Warnings (DC-9)
+
+The negative-balance warning of DC-4 is active for the 7 crops (written with the balance); none of their 132 default
+datasets has a negative balance. The warning 'tree N requirement not available' stays silent for them (sourced terms
+of L83, `no_source_warning` no) and stays for cranberry, pomegranate and mulberry, which keep SQCB.
+
+### Report groups (`scripts/compare_nitrate_methods.py`)
+
+Until L84 group (b) was the crops with the balance written and `mineral_n_floor` yes, labelled 'citrus crops'. With
+L85 banana, coffee and oil palm (floor of L84) enter it, so the label and the floor section are now defined by the
+column alone: '(b) perennial crops with the default mineral N floor (mineral_n_floor = yes; L82, L84)'; the crops of
+each group are printed from the data, and no crop list is in the code. The floor section lists the crops of (b) and
+compares, as for the citrus crops in L82, the state of 86f479b (SQCB written, mineral N without the floor) with now.
+New table in 'Perennial crops with the balance written': per crop the median written NO3 at 86f479b, the median SQCB
+NO3 now (for the crops of L85 the written NO3 before L85) and the median written NO3 now, with the zeros.
+
+### Default datasets
+
+`scripts/compare_nitrate_methods.py` on the 1445 default datasets, before (main b39c768) and after. Only the written
+method and the written nitrate of the 132 datasets of the 7 crops change; balance and SQCB are the same in every
+dataset.
+
+| | Before | After |
+|---|---|---|
+| perennial crops, balance written | 338 (a 129, b 130, no tree term 79) | 470 (a 191, b 200, no tree term 79) |
+| perennial crops, SQCB written | 259 (c 44, d 215) | 127 (c 124, d 3) |
+| zero written nitrate of the perennial crops with the balance | 12 | 12 (almond IL, apple FI / NZ / RU / UA, pear FI / KE / NZ / RU / UA, sugarcane CO / KE) |
+| group (a): ratio balance / SQCB, zeros | 129, 0.51 (0.27-1.03), 10 zeros | 191, 0.63 (0.32-1.01), 10 zeros |
+| group (b): ratio, zeros | 130 (citrus), 0.89 (0.64-1.27), 0 zeros | 200, 0.90 (0.65-1.24), 0 zeros |
+| group (c): ratio, zero balance | 44 (olive, grape), 1.20 (0.69-1.47), 0 | 124, 0.29 (0.00-0.97), 50 |
+
+The 132 datasets of the 7 crops: SQCB -> balance, 0 zeros, balance / SQCB median 0.87 (quartiles 0.56-1.16); written
+NO3 up in 42, down in 90; median written NO3 269.3 -> 244.5 kg/ha.
+
+| Crop | Datasets | Median written NO3 before (SQCB) | after (balance) | Ratio median | Zeros |
+|---|---|---|---|---|---|
+| banana | 24 | 274.8 | 219.4 | 0.83 | 0 |
+| coffee_arabica | 17 | 238.8 | 254.2 | 1.07 | 0 |
+| coffee_robusta | 17 | 277.2 | 249.1 | 0.94 | 0 |
+| palmtree | 12 | 274.5 | 235.3 | 0.80 | 0 |
+| mango | 22 | 290.1 | 280.8 | 0.88 | 0 |
+| raspberry | 20 | 219.5 | 240.9 | 0.87 | 0 |
+| blueberry | 20 | 331.9 | 220.1 | 0.45 | 0 |
+
+| Dataset | Written NO3 before (SQCB) | after (balance) | N2O before | after |
+|---|---|---|---|---|
+| banana ES | 276.699 | 229.631 | 3.7691 | 3.5853 |
+| coffee_robusta VN | 332.489 | 235.909 | 6.4022 | 6.0252 |
+| palmtree ID | 1076.671 | 186.435 | 10.1977 | 6.7222 |
+| mango IN | 349.083 | 346.521 | 3.8590 | 3.8490 |
+| blueberry US | 287.166 | 278.704 | 2.6131 | 2.5800 |
+
+Largest changes: blueberry FI 1679.7 -> 143.3, palmtree ID 1076.7 -> 186.4, blueberry CA 1142.2 -> 369.1; mango CI
+272.5 -> 745.8, coffee_robusta TH 238.9 -> 505.7, mango AU 200.8 -> 444.2 kg NO3/ha.
+
+Indirect N2O (EF5 x written NO3-N): change median -0.136 kg N2O/ha, range -6.00 to +1.85 (N2O change = NO3-N change x
+0.011 x 44.013 / 28.0134, checked per dataset in `tests/legacy_model/test_perennial_nitrate_pending.py`). NH3, NOx and
+direct N2O unchanged.
+
+### Crops kept on SQCB after evaluation
+
+The balance of pineapple, cocoa, coconut, tea and cashew has 50 zeros in their 80 default datasets (all but one with a
+negative balance):
+
+| Crop | Datasets | Zero balance | Ratio median |
+|---|---|---|---|
+| pineapple | 21 | 15 | 0.00 |
+| cocoa | 14 | 12 | 0.00 |
+| coconut | 16 | 11 | 0.00 |
+| tea | 15 | 8 | 0.00 |
+| cashew | 14 | 4 | 0.50 |
+
+These zeros are structural (L84): the tree term is a gross litter term counted as uptake while the litter N is not an
+input, Mh / 1.2 is an arable value, and the floor of the default mineral N was rejected for them in L84 (above the
+documented doses). SQCB stays written (`sqcb_reason` evaluated).
+
+### Regression cases
+
+apple_FR, wheat_IT and rice_IN: all outputs unchanged (`scripts/compare_regression.py`: 0 changed keys).
+
+Open: sources for cranberry, pomegranate and mulberry; U of oil palm ('whole plant' 6.0 against bunches 3.0 kg N/t).

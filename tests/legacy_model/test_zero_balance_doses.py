@@ -2,7 +2,8 @@
 2026-12-04).
 
 - Floor of L82 (DC-7) also for banana, coffee_arabica, coffee_robusta and palmtree (mineral_n_floor = yes in
-  data/tree_n_requirement.csv): default mineral N = max(default, N uptake + tree N requirement); SQCB still written.
+  data/tree_n_requirement.csv): default mineral N = max(default, N uptake + tree N requirement); SQCB still written
+  (L85: balance written for them).
 - Protected-cultivation yields (yield_basis = protected in data/default_yield.csv, 30 rows): no open-ground default
   yield (error); greenhouse datasets keep the FAOSTAT yield; an open-ground dataset with its own yield has the
   dataset yield as the level 2 reference, so its default mineral N is the IFA rate.
@@ -67,11 +68,12 @@ def _no3(nitrate):
 
 # --- floor of L82 extended to banana, coffee and oil palm
 
-def test_floor_crops_of_l84_keep_sqcb_written():
+def test_floor_crops_of_l84():
+    # L84: floor, SQCB still written; L85: balance written
     rows = {r["crop"]: r for r in dataloader.rows("tree_n_requirement.csv")}
     for crop in L84_FLOOR:
         assert rows[crop]["mineral_n_floor"] == "yes", crop
-        assert rows[crop]["nitrate_written_method"] == "sqcb", crop
+        assert rows[crop]["nitrate_written_method"] == "balance", crop
     assert L84_FLOOR < dataloader.mineral_n_floor_crops()
 
 
@@ -97,9 +99,9 @@ def test_floor_below_the_default_of_banana_co():
 
 
 def test_balance_of_banana_in():
-    # SQCB stays written (L85 changes the written method); the balance is reported
+    # L84: SQCB written, the balance reported; L85: the balance written
     model = _nitrate_model("banana", "IN")
-    assert model.last_written_method == "sqcb"
+    assert model.last_written_method == "balance"
     assert model.last_balance_nitrate["balance"] == pytest.approx(60.902, abs=ABS)
     assert _no3(model.last_balance_nitrate) == pytest.approx(179.193, abs=ABS)
 

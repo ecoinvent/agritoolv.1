@@ -139,23 +139,26 @@ def is_perennial(crop):
 
 def written_method(crop, rice_water_regime):
     """Nitrate written in the dataset and used in the indirect N2O (EF5): "balance" or "sqcb" (decisions L81 DC-1,
-    L82 DC-6).
+    L82 DC-6, L85).
 
     Flooded crops (column flooded of data/crop_types.csv: rice): "balance" for upland rice (rice_water_regime
     "upland"), "sqcb" when the regime is not given or is any other regime. Perennial crops
     (planting_amortised_over_lifetime = yes): column nitrate_written_method of data/tree_n_requirement.csv (L82,
-    DC-6): "balance" for the crops with a sourced tree N requirement (apple, pear, apricot, peach, almond and the five
-    citrus crops) and for the crops with no missing term (asparagus and sugarcane: residues or whole plant already in
-    the N uptake, L28); "sqcb" for the other perennial crops (nitrate_written_method = sqcb: olive and grape, the 11
-    crops with a tree N requirement of L83 kept as a balance check, cranberry, pomegranate and mulberry
-    whose tree N requirement is 0 without a source). Annual crops that are not flooded (crop_type annual, flooded no): "balance".
+    DC-6; L85): "balance" for the crops with a sourced tree N requirement (apple, pear, apricot, peach, almond and the
+    five citrus crops, L82; banana, coffee arabica and robusta, oil palm, mango, raspberry and blueberry, L85) and for
+    the crops with no missing term (asparagus and sugarcane: residues or whole plant already in the N uptake, L28);
+    "sqcb" for the other perennial crops (nitrate_written_method = sqcb; column sqcb_reason: evaluated for olive,
+    grape, pineapple, cocoa, coconut, tea and cashew, pending for cranberry, pomegranate and mulberry, whose tree N
+    requirement is 0 without a source). Annual crops that are not flooded (crop_type annual, flooded no): "balance".
 
     Reason (DC-1): for the annual crops the balance has a mass constraint that SQCB lacks (in the default datasets the
     SQCB NO3-N exceeds the N surplus in 249 of 1475 and all the N inputs in 44), it falls with the drainage-season rain
     (cold countries: the balance halves, SQCB does not fall), and its zeros are defects of the defaults. DC-6: the
     balance is written where no term of it is missing; olive and grape stay on SQCB (SQCB above the balance surplus in
     only 1 of their 44 default datasets, balance 1.20 x SQCB, above the SALCA vineyard default of 30; grape term
-    provisional), and so do the other perennial crops with nitrate_written_method = sqcb (L83: balance check only).
+    provisional). L85: the balance is written for the 7 crops of L83 whose default balance has no structural zero
+    (with the floor of L84 for banana, coffee and oil palm); pineapple, cocoa, coconut, tea and cashew stay on SQCB
+    after evaluation (zeros structural: gross litter term as uptake, litter N not an input, L84).
     Both methods stay computed for every crop
     (NModel.last_balance_nitrate, NModel.last_sqcb_nitrate).
     """

@@ -4,7 +4,9 @@ Decision L82: balance written for 13 perennial crops, chosen in column nitrate_w
 data/tree_n_requirement.csv (DC-6, DC-8); DC-4 warning active for them (DC-9). The citrus floor (DC-7) is tested in
 test_citrus_mineral_n_floor.py. Decision L83: sourced tree N requirement for 11 crops (12 rows signed by FC 2026-12-04, SQCB still
 written; expected values at the default yields of data/default_yield.csv from the brief of FC, 2026-12-04, banana
-3.0 kg N/t chosen by FC).
+3.0 kg N/t chosen by FC). Decision L85: balance written for 7 of them (banana, coffee arabica and robusta, oil palm,
+mango, raspberry, blueberry; 20 perennial crops with the balance); pineapple, cocoa, coconut, tea and cashew stay on SQCB
+with sqcb_reason evaluated, cranberry, pomegranate and mulberry with sqcb_reason pending (test_perennial_nitrate_pending.py).
 
 Expected values computed independently from the brief of FC (2026-12-03). The brief rounded the leaching coefficient of
 wheat_IT to 0.5238 (NO3-N 43.6250, NO3 193.12, 135.18 / 57.94 / 3.4830); the exact coefficient 0.523756 gives NO3-N 43.6214,
@@ -27,9 +29,12 @@ REL = 1e-3
 
 # --- DC-1: written method -----------------------------------------------------------------------------------------
 
-# Decision L82 (DC-6): the balance is written for these 13 perennial crops, SQCB for the other 17
+# Decision L82 (DC-6): the balance is written for these 13 perennial crops; L85: and for 7 more; SQCB for the other 10
+L85_BALANCE = ("banana", "coffee_arabica", "coffee_robusta", "palmtree", "mango", "raspberry", "blueberry")
 PERENNIAL_BALANCE = ("apple", "pear", "apricot", "peach", "almond", "orange_fresh", "orange_processing", "mandarin",
-                     "lemon", "citruslime", "asparagus_green", "asparagus_white", "sugarcane")
+                     "lemon", "citruslime", "asparagus_green", "asparagus_white", "sugarcane") + L85_BALANCE
+SQCB_EVALUATED = ("olive", "grape", "pineapple", "cocoa", "coconut", "tea", "cashew")
+SQCB_PENDING = ("cranberry", "pomegranate", "mulberry")
 
 
 @pytest.mark.parametrize("crop", PERENNIAL_BALANCE + ("wheat", "maizegrain", "potato"))
@@ -37,7 +42,7 @@ def test_written_method_balance(crop):
     assert nb.written_method(crop, None) == "balance"
 
 
-@pytest.mark.parametrize("crop", ("olive", "grape", "banana", "coffee_arabica", "tea"))
+@pytest.mark.parametrize("crop", SQCB_EVALUATED + SQCB_PENDING)
 def test_written_method_sqcb(crop):
     assert nb.written_method(crop, None) == "sqcb"
 
@@ -148,19 +153,22 @@ def test_l83_tree_n_requirement_at_the_default_yield(crop, country, yield_kg, ex
     assert nb.tree_n_requirement(crop, yield_kg, 1.0) == (pytest.approx(expected, abs=0.05), False)
 
 
-def test_l83_crops_keep_sqcb_written():
-    # balance check only: DC-6 is re-evaluated later
+def test_l83_crops_written_method_of_l85():
+    # L83: balance check only; L85: balance written for 7 of the 11 crops, SQCB after evaluation for the other 5
     for crop, *_ in L83_CASES:
-        assert nb.written_method(crop, None) == "sqcb", crop
+        assert nb.written_method(crop, None) == ("balance" if crop in L85_BALANCE else "sqcb"), crop
 
 
 def test_sqcb_reason_follows_the_written_method():
-    # L83: report groups (c) evaluated (olive, grape) and (d) pending (the other perennial crops on SQCB)
+    # L83: report groups (c) evaluated and (d) pending; L85: evaluated olive, grape, pineapple, cocoa, coconut, tea and
+    # cashew, pending cranberry, pomegranate and mulberry (0 without a source)
     for row in dataloader.rows("tree_n_requirement.csv"):
         if row["nitrate_written_method"] == "balance":
             assert row["sqcb_reason"] == "", row["crop"]
         else:
-            assert row["sqcb_reason"] == ("evaluated" if row["crop"] in ("olive", "grape") else "pending"), row["crop"]
+            assert row["sqcb_reason"] == ("evaluated" if row["crop"] in SQCB_EVALUATED else "pending"), row["crop"]
+    pending = {r["crop"] for r in dataloader.rows("tree_n_requirement.csv") if r["sqcb_reason"] == "pending"}
+    assert pending == set(SQCB_PENDING)
 
 
 def test_tree_table_covers_the_perennial_crops_and_is_signed():
@@ -168,8 +176,12 @@ def test_tree_table_covers_the_perennial_crops_and_is_signed():
                   if r["planting_amortised_over_lifetime"] == "yes"}
     rows = dataloader.rows("tree_n_requirement.csv")
     assert {r["crop"] for r in rows} == perennials and len(rows) == 30
+    proposed = set(L85_BALANCE) | set(SQCB_EVALUATED) - {"olive", "grape"}   # L85: until FC signs them in the PR
     for row in rows:
-        assert row["status"] == "signed" and row["reviewed_by"] == "FC", row["crop"]
+        if row["crop"] in proposed:
+            assert row["status"] == "proposed" and row["reviewed_by"] == "", row["crop"]
+        else:
+            assert row["status"] == "signed" and row["reviewed_by"] == "FC", row["crop"]
         if float(row["tree_n_requirement"]) > 0.0:
             assert row["source"] and row["no_source_warning"] == "no", row["crop"]
         else:
