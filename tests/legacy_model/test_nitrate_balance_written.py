@@ -2,7 +2,9 @@
 requirement (DC-3) for the perennial crops, zeros with a warning (DC-4), livestock-unit correction of Mh (DC-5).
 Decision L82: balance written for 13 perennial crops, chosen in column nitrate_written_method of
 data/tree_n_requirement.csv (DC-6, DC-8); DC-4 warning active for them (DC-9). The citrus floor (DC-7) is tested in
-test_citrus_mineral_n_floor.py.
+test_citrus_mineral_n_floor.py. Decision L83: sourced tree N requirement for 11 crops (12 rows signed by FC 2026-12-04, SQCB still
+written; expected values at the default yields of data/default_yield.csv from the brief of FC, 2026-12-04, banana
+3.0 kg N/t chosen by FC).
 
 Expected values computed independently from the brief of FC (2026-12-03). The brief rounded the leaching coefficient of
 wheat_IT to 0.5238 (NO3-N 43.6250, NO3 193.12, 135.18 / 57.94 / 3.4830); the exact coefficient 0.523756 gives NO3-N 43.6214,
@@ -114,12 +116,51 @@ def test_perennial_mineralisation_is_divided_by_1_2():
     ("grape", 8000.0, 1.0, 30.0, False),
     ("grape", 8000.0, 2.0, 15.0, False),         # per_ha x t, t = 1 / crop_cycle_per_year
     ("wheat", 8000.0, 1.0, 0.0, False),
-    ("banana", 30000.0, 1.0, 0.0, True),
-    ("raspberry", 8000.0, 1.0, 0.0, True),
+    ("cranberry", 8000.0, 1.0, 0.0, True),
+    ("pomegranate", 8000.0, 1.0, 0.0, True),
+    ("mulberry", 8000.0, 1.0, 0.0, True),
     ("asparagus_green", 5000.0, 1.0, 0.0, False),
     ("sugarcane", 70000.0, 1.0, 0.0, False)])
 def test_tree_n_requirement(crop, yield_kg, cycles, expected, no_source):
     assert nb.tree_n_requirement(crop, yield_kg, cycles) == (pytest.approx(expected), no_source)
+
+
+# Decision L83: default yields of data/default_yield.csv (kg/ha and crop cycle, 1 cycle per year)
+L83_CASES = [
+    ("tea", "KE", 2493.939, 321.7),             # 129 kg N/t made tea
+    ("banana", "EC", 38960.95, 116.9),          # 3.0 kg N/t
+    ("pineapple", "CR", 66568.1, 346.2),        # 5.2 kg N/t
+    ("coffee_arabica", "BR", 1708.0, 63.2),     # 37 kg N/t green beans
+    ("coffee_robusta", "BR", 1708.0, 63.2),
+    ("cashew", "VN", 1195.0, 104.0),            # 87 kg N/t nuts
+    ("mango", "IN", 9757.775, 17.6),            # 1.8 kg N/t
+    ("palmtree", "ID", 17353.55, 34.7),         # 2.0 kg N/t FFB
+    ("cocoa", "CI", 501.9, 88.0),               # per_ha
+    ("coconut", "ID", 6440.075, 41.3),
+    ("blueberry", "US", 7046.075, 45.0),
+    ("raspberry", "RU", 6737.2, 30.0)]
+
+
+@pytest.mark.parametrize("crop, country, yield_kg, expected", L83_CASES)
+def test_l83_tree_n_requirement_at_the_default_yield(crop, country, yield_kg, expected):
+    rows = {(r["crop"], r["country"]): r for r in dataloader.rows("default_yield.csv")}
+    assert float(rows[(crop, country)]["yield_kg_per_ha_crop_cycle"]) == pytest.approx(yield_kg)
+    assert nb.tree_n_requirement(crop, yield_kg, 1.0) == (pytest.approx(expected, abs=0.05), False)
+
+
+def test_l83_crops_keep_sqcb_written():
+    # balance check only: DC-6 is re-evaluated later
+    for crop, *_ in L83_CASES:
+        assert nb.written_method(crop, None) == "sqcb", crop
+
+
+def test_sqcb_reason_follows_the_written_method():
+    # L83: report groups (c) evaluated (olive, grape) and (d) pending (the other perennial crops on SQCB)
+    for row in dataloader.rows("tree_n_requirement.csv"):
+        if row["nitrate_written_method"] == "balance":
+            assert row["sqcb_reason"] == "", row["crop"]
+        else:
+            assert row["sqcb_reason"] == ("evaluated" if row["crop"] in ("olive", "grape") else "pending"), row["crop"]
 
 
 def test_tree_table_covers_the_perennial_crops_and_is_signed():
@@ -134,8 +175,7 @@ def test_tree_table_covers_the_perennial_crops_and_is_signed():
         else:
             assert not row["source"], row["crop"]
     warned = {r["crop"] for r in rows if r["no_source_warning"] == "yes"}
-    assert warned == {"banana", "cashew", "cocoa", "coconut", "coffee_arabica", "coffee_robusta", "mango", "palmtree",
-                      "pineapple", "pomegranate", "tea", "mulberry", "blueberry", "raspberry", "cranberry"}
+    assert warned == {"pomegranate", "mulberry", "cranberry"}
 
 
 def test_tree_term_is_in_the_balance_only():
@@ -149,14 +189,27 @@ def test_tree_term_is_in_the_balance_only():
 def test_missing_tree_term_warns_only_when_the_balance_is_written(monkeypatch):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        model = _model(crop="banana", nitrogen_from_mineral_fert=300.0)
+        model = _model(crop="cranberry", nitrogen_from_mineral_fert=300.0)
         model.compute()
     assert model.last_written_method == "sqcb"
     assert model.last_balance_nitrate["tree_n_requirement_missing"] is True
     assert not [w for w in caught if "tree N requirement" in str(w.message)]
     monkeypatch.setattr(nb, "written_method", lambda crop, regime: "balance")
-    with pytest.warns(UserWarning, match="tree N requirement not available for banana: 0 in the nitrogen balance"):
-        _model(crop="banana", nitrogen_from_mineral_fert=300.0).compute()
+    with pytest.warns(UserWarning, match="tree N requirement not available for cranberry: 0 in the nitrogen balance"):
+        _model(crop="cranberry", nitrogen_from_mineral_fert=300.0).compute()
+
+
+@pytest.mark.parametrize("crop", ("tea", "banana", "pineapple", "coffee_arabica", "coffee_robusta", "cashew", "mango",
+                                  "palmtree", "cocoa", "coconut", "blueberry", "raspberry"))
+def test_l83_crops_do_not_warn_when_the_balance_is_written(crop, monkeypatch):
+    monkeypatch.setattr(nb, "written_method", lambda c, regime: "balance")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = _model(crop=crop, nitrogen_from_mineral_fert=300.0)
+        model.compute()
+    assert model.last_balance_nitrate["tree_n_requirement_missing"] is False
+    assert model.last_balance_nitrate["tree_n_requirement_n"] < 0.0
+    assert not [w for w in caught if "tree N requirement" in str(w.message)]
 
 
 # --- DC-4: negative balance ---------------------------------------------------------------------------------------
