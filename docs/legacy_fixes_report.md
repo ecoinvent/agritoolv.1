@@ -4322,7 +4322,7 @@ Open: the written method of banana, coffee and oil palm (L85).
 ## 70. Nitrate of the nitrogen balance written for 7 more perennial crops (decision L85, 2026-12-04)
 
 DC-6 of L82 re-evaluated for the 14 perennial crops (15 rows) with `sqcb_reason` pending after L83 and L84 (brief of
-FC, 2026-12-04). Changes in `data/tree_n_requirement.csv` (12 rows, proposed until FC signs them in the pull request):
+FC, 2026-12-04). Changes in `data/tree_n_requirement.csv` (12 rows, signed by FC on 2026-12-04 in the pull request):
 
 | Crops | `nitrate_written_method` | `sqcb_reason` | Report group |
 |---|---|---|---|

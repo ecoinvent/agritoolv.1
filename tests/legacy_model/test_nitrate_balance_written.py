@@ -176,12 +176,8 @@ def test_tree_table_covers_the_perennial_crops_and_is_signed():
                   if r["planting_amortised_over_lifetime"] == "yes"}
     rows = dataloader.rows("tree_n_requirement.csv")
     assert {r["crop"] for r in rows} == perennials and len(rows) == 30
-    proposed = set(L85_BALANCE) | set(SQCB_EVALUATED) - {"olive", "grape"}   # L85: until FC signs them in the PR
     for row in rows:
-        if row["crop"] in proposed:
-            assert row["status"] == "proposed" and row["reviewed_by"] == "", row["crop"]
-        else:
-            assert row["status"] == "signed" and row["reviewed_by"] == "FC", row["crop"]
+        assert row["status"] == "signed" and row["reviewed_by"] == "FC", row["crop"]   # L85 rows signed 2026-12-04
         if float(row["tree_n_requirement"]) > 0.0:
             assert row["source"] and row["no_source_warning"] == "no", row["crop"]
         else:
