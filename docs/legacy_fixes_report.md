@@ -4190,7 +4190,8 @@ default values: a mineral N or a yield given in the template is never changed.
 
 ### Floor of the default mineral N for banana, coffee and oil palm
 
-`mineral_n_floor` = yes for banana, coffee_arabica, coffee_robusta and palmtree in `data/tree_n_requirement.csv`.
+`mineral_n_floor` = yes for banana, coffee_arabica, coffee_robusta and palmtree in `data/tree_n_requirement.csv`,
+signed by FC on 2026-12-04 (pull request #81).
 Same rule as DC-7 of L82 (section 67): default mineral N = max(default, U + tree N requirement), at the yield of the
 dataset and per crop cycle, manure not subtracted, default only. `nitrate_written_method` stays sqcb (L85 changes it),
 so the floor changes the written SQCB nitrate (through the mineral N) and the balance computed next to it. The warning
@@ -4212,7 +4213,7 @@ coffee arabica 228.9 -> 238.8, coffee robusta 250.0 -> 277.2, oil palm 252.5 -> 
 ### Protected-cultivation yields
 
 New column `yield_basis` (open_ground or protected) in `data/default_yield.csv`. 30 rows are protected, note 'FAOSTAT
-yield of protected cultivation (decision L84)', signed by FC in the pull request: tomato_fresh and tomato_processing BE,
+yield of protected cultivation (decision L84)', signed by FC on 2026-12-04 (pull request #81): tomato_fresh and tomato_processing BE,
 NL, FI, DE, CH, FR, NZ, PL; bellpepper and chilli BE, NL, DE, FI, NZ, PL; eggplant BE, NL (e.g. tomato NL 447 t/ha,
 eggplant NL 506 t/ha).
 
@@ -4234,7 +4235,7 @@ zero balance nitrate (U of a greenhouse yield against an open-ground IFA rate).
 ### Cotton N content
 
 New column `n_content_basis` (fresh or dry_matter) in `data/n_uptake_other_crop_parameters.csv`; dry_matter for cotton,
-fresh for the other 26 crops. N per kg of seed cotton = `n_pc_dm` of `ludemann2023_world_crop_coefficients.csv` (3.34 %,
+fresh for the other 26 crops (column signed by FC on 2026-12-04 (pull request #81)). N per kg of seed cotton = `n_pc_dm` of `ludemann2023_world_crop_coefficients.csv` (3.34 %,
 Zhang et al. 2021) / 100 x the dry mass of the main product of `crop_main_product.csv` (seed-cotton, 0.923 kg/kg,
 `md312_product_properties.csv`) = 0.0308282; IPCC 2019 residues unchanged (generic row: 0.85 x 1.0 x 0.008 = 0.0068).
 Total 0.0376282 kg N/kg instead of 0.0652998 (Ludemann Tier 1 58.5 kg N/t fresh weight, the mean of 4.75 % and 6.4 %
@@ -4257,7 +4258,7 @@ Where the IFA match of sweetcorn is not exact (all countries but TH: group 'Frui
 own or region), the N rate is min(IFA rate, r x default yield); P2O5 and K2O unchanged. r = median over the countries
 with an exact FUBC N rate of rate / default yield: today TH only, 138.2214 / 9654.3 = 0.0143171 kg N/kg (brief:
 138.221 / 9654 = 0.0143175). Data-driven: new column `ifa_n_cap` in `data/n_uptake_crop_parameters.csv`
-(exact_crop_median for sweetcorn, empty for the other crops); the match level of every IFA rate is now kept next to the
+(exact_crop_median for sweetcorn, empty for the other crops; signed by FC on 2026-12-04 (pull request #81)); the match level of every IFA rate is now kept next to the
 rates (`IFA_MATCH_LEVEL_PER_CROP_PER_COUNTRY`). The cap is applied to the IFA rate before the level 2 factor, so the
 default mineral N at the default yield is the capped rate.
 
