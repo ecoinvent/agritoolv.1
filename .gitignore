@@ -227,3 +227,6 @@ agritool.cfg
 Literature/
 data/external_data/
 legacy_fixes/.pytest_cache/
+
+# Data completeness page, rebuilt by scripts/build_data_completeness.py (workflow artifact, L86)
+docs/data_completeness.html

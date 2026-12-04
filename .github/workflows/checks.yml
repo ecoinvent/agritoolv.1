@@ -1,4 +1,5 @@
 # Repository checks on every pull request to main and every push to main (decision O13).
+# The data completeness view is rebuilt and compared with data/data_completeness.csv; its page is uploaded (L86).
 # check_master_data.py is not run: the Master Data is licensed and never committed (O4); the Master Data
 # tests skip because AGRITOOL_MASTER_DATA_PATH is not set here. Run that check locally before every commit.
 name: checks
@@ -30,6 +31,17 @@ jobs:
 
       - name: Regression comparison (fails when a case differs from its snapshot)
         run: python scripts/compare_regression.py
+
+      - name: Data completeness (fails when data/data_completeness.csv differs from the rebuilt view)
+        run: python scripts/build_data_completeness.py --check
+
+      - name: Upload the data completeness page
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-completeness
+          path: docs/data_completeness.html
+          if-no-files-found: warn
 
       - name: Review status (informational)
         continue-on-error: true
